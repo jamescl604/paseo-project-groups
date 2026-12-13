@@ -881,3 +881,41 @@ test("status headings and project details retain the hierarchy with icons on or 
     assert.deepEqual(headings().map((item) => [item.props.title, item.props.count]), [["Done", 1]]);
   }
 });
+
+for (const kind of ["hosts", "groups", "projects", "workspaces"]) {
+  test(kind + " wheel handles desktop, scaled and missing coordinates and saves black and white", (t) => {
+    const load = createLoader();
+    const { DecorateDialog } = load("client/decor.tsx");
+    const { decorationSchema } = load("shared/settings.ts");
+    let renderer, saved;
+    act(() => { renderer = create(React.createElement(DecorateDialog, {
+      theme, target: { kind, name: "Sample", key: "s" }, initial: { color: null, icon: null },
+      onSave: (draft) => { saved = require("zod").z.json().parse(decorationSchema.parse(draft)); },
+      onClose() {},
+    })); });
+    t.after(() => act(() => renderer.unmount()));
+    const control = (accessibilityLabel) => renderer.root.findByProps({ accessibilityLabel });
+    const press = (label, event) => act(() => control(label).props.onPress(event));
+    const hex = () => control("#RRGGBB").props.value;
+    act(() => renderer.root.findAllByType("Pressable").find((n) => textOf(n) === "Color wheel").props.onPress());
+    press("Color wheel", { nativeEvent: { offsetX: 6, offsetY: 76 } });
+    assert.equal(hex(), "#00FFFF");
+    press("Color wheel", {
+      nativeEvent: { clientX: 392, clientY: 202, offsetX: 0, offsetY: 0 },
+      currentTarget: { getBoundingClientRect: () => ({ left: 100, top: 50, width: 304, height: 304 }) },
+    });
+    assert.equal(hex(), "#FF0000");
+    press("Color wheel", { nativeEvent: { locationX: NaN, locationY: Infinity } });
+    assert.equal(hex(), "#FF0000");
+    press("60%");
+    assert.equal(hex(), "#990000");
+    press("Done");
+    assert.equal(saved.color, "#990000");
+    for (const [label, expected] of [["Black", "#000000"], ["White", "#FFFFFF"]]) {
+      press(label);
+      assert.equal(hex(), expected);
+      press("Done");
+      assert.equal(saved.color, expected);
+    }
+  });
+}

@@ -218,6 +218,8 @@ const en = {
       pink: "Pink",
       brown: "Brown",
       gray: "Gray",
+      black: "Black",
+      white: "White",
     },
   },
   settings: {
@@ -521,6 +523,8 @@ const ko = {
       pink: "분홍",
       brown: "갈색",
       gray: "회색",
+      black: "검정",
+      white: "흰색",
     },
   },
   settings: {
@@ -815,6 +819,8 @@ const zhCN = {
       pink: "粉色",
       brown: "棕色",
       gray: "灰色",
+      black: "黑色",
+      white: "白色",
     },
   },
   settings: {
@@ -1125,6 +1131,8 @@ const es = {
       pink: "Rosa",
       brown: "Café",
       gray: "Gris",
+      black: "Negro",
+      white: "Blanco",
     },
   },
   settings: {

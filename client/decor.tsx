@@ -10,7 +10,7 @@ import { firstGraphemes } from "./text";
 
 type Theme = PluginSidebarViewProps["theme"];
 
-/** Mid-tone colors that stay readable as text on both light and dark sidebars. */
+/** Shared presets for the editors and appearance settings. */
 export const PALETTE = [
   { color: "#E5484D", name: "red" },
   { color: "#F76B15", name: "orange" },
@@ -23,6 +23,8 @@ export const PALETTE = [
   { color: "#D6409F", name: "pink" },
   { color: "#AD7F58", name: "brown" },
   { color: "#8B8D98", name: "gray" },
+  { color: "#000000", name: "black" },
+  { color: "#FFFFFF", name: "white" },
 ] as const;
 
 /**
@@ -149,7 +151,7 @@ export function Swatch({
           alignItems: "center",
           justifyContent: "center",
           backgroundColor: color ?? "transparent",
-          borderWidth: color ? 0 : 1,
+          borderWidth: !color || color === "#000000" || color === "#FFFFFF" ? 1 : 0,
           borderColor: theme.colors.border,
         }}
       >
@@ -210,16 +212,47 @@ export function wheelColor(hue: number, saturation: number, brightness: number) 
   return "#" + channel(5) + channel(3) + channel(1);
 }
 
+const WHEEL_SIZE = 152;
+
+type WheelPress = {
+  nativeEvent: {
+    locationX?: number; locationY?: number;
+    clientX?: number; clientY?: number;
+    offsetX?: number; offsetY?: number;
+  };
+  currentTarget?: unknown;
+};
+
+function wheelPosition({ nativeEvent, currentTarget }: WheelPress) {
+  const { clientX, clientY, locationX, locationY, offsetX, offsetY } = nativeEvent;
+  // Web presses are viewport-relative. Measure the wheel itself, even when a child was hit.
+  const target = currentTarget as { getBoundingClientRect?(): {
+    left: number; top: number; width: number; height: number;
+  } } | null;
+  const rect = target?.getBoundingClientRect?.();
+  if (rect && rect.width > 0 && rect.height > 0 && clientX != null && clientY != null) {
+    const x = (clientX - rect.left) * WHEEL_SIZE / rect.width;
+    const y = (clientY - rect.top) * WHEEL_SIZE / rect.height;
+    if (Number.isFinite(x) && Number.isFinite(y)) return { x, y };
+  }
+  for (const [x, y] of [[locationX, locationY], [offsetX, offsetY]]) {
+    if (x != null && y != null && Number.isFinite(x) && Number.isFinite(y)) return { x, y };
+  }
+  return null;
+}
+
 function ColorWheel({ theme, choose }: { theme: Theme; choose: (color: string) => void }) {
   const t = useT();
   const [value, setValue] = useState(1);
   const [point, setPoint] = useState([0, 1]);
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-      <Pressable accessibilityLabel={t("sidebar.wheel")} style={{ width: 152, height: 152 }}
-        onPress={({ nativeEvent: { locationX, locationY } }) => {
-          const x = locationX - 76;
-          const y = locationY - 76;
+      <Pressable accessibilityLabel={t("sidebar.wheel")} style={{ width: WHEEL_SIZE, height: WHEEL_SIZE }}
+        onPress={(event) => {
+          const position = wheelPosition(event);
+          if (!position) return;
+          const x = position.x - WHEEL_SIZE / 2;
+          const y = position.y - WHEEL_SIZE / 2;
           const hue = (Math.atan2(y, x) / (2 * Math.PI) + 1) % 1;
           const saturation = Math.min(1, Math.hypot(x, y) / 70);
           setPoint([hue, saturation]);
