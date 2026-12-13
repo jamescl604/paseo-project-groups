@@ -21,7 +21,7 @@ import {
   type ReactNode,
 } from "react";
 import { Pressable, Text, View } from "react-native";
-import { DecorIcon, decorationColors, useDecorations } from "./decor";
+import { DecorIcon, decorationColors, entityDefaultColor, useDecorations } from "./decor";
 import { useT } from "./i18n";
 import { useLook, useViewActions } from "./look";
 import { compareWorkspaceTimes } from "./model";
@@ -382,6 +382,8 @@ function AgentRowContent({
   const styles = useRowStyles(theme);
   const decoration = useDecorations().get("workspaces", workspaceRef.key);
   const colors = decorationColors(decoration, theme);
+  const fallback = entityDefaultColor("workspaces", look, theme);
+  const projectFallback = entityDefaultColor("projects", look, theme);
 
   const singleRoot = (model.byWorkspace.get(workspaceRef.key)?.length ?? 0) === 1;
   // Single-agent workspaces follow the Branch title setting and custom workspace color like By project.
@@ -390,14 +392,14 @@ function AgentRowContent({
     agentTitle ??
     workspace?.title ??
     agent.id;
-  const nameColor = colors.name;
+  const nameColor = colors.name ?? fallback;
   const active = isAgentSelected(sidebar, agent, singleRoot ? workspaceRef : undefined);
   // A workspace's only agent shows the workspace status, as By project does, which also counts
   // subagents working in that workspace's tabs.
   const status = singleRoot && workspace ? workspace.indicator : agentStatus;
   const statusLabel = singleRoot ? workspace?.indicatorLabel : null;
   const running = status === "running";
-  const indicator = indicatorColor(status, theme);
+  const indicator = indicatorColor(status, look, theme);
   // The meta line under the name, by By project's rules: the branch unless the title already is
   // the branch, then the labels.
   const branch = look.showBranch && workspace?.branch && workspace.branch !== title ? workspace.branch : null;
@@ -468,7 +470,7 @@ function AgentRowContent({
         >
           {look.showStatusDots ? <StatusDot inTree theme={theme} color={indicator} running={running} /> : null}
           {look.showIcons && decoration.icon && (
-            <DecorIcon icon={decoration.icon} fallback={null} color={colors.icon ?? theme.colors.foregroundMuted} size={look.icon} />
+            <DecorIcon icon={decoration.icon} fallback={null} color={colors.icon ?? fallback ?? theme.colors.foregroundMuted} size={look.icon} />
           )}
           <View style={{ flex: 1, minWidth: 0, gap: workspace?.project || meta ? 1 : 0 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 }}>
@@ -495,8 +497,9 @@ function AgentRowContent({
             {meta ? <MetaLine hostId={workspaceRef.hostId} branch={branch} labels={labels} theme={theme} /> : null}
             {look.showProjectName !== false && workspace?.project ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 4, minWidth: 0 }}>
-                {look.showIcons && <Icon name="Folder" size={Math.max(9, look.small - 1)} color={theme.colors.foregroundMuted} />}
-                <Text selectable={false} numberOfLines={2} style={[styles.detail, { flexShrink: 1, minWidth: 0 }]}>
+                {look.showIcons && <Icon name="Folder" size={Math.max(9, look.small - 1)} color={projectFallback ?? theme.colors.foregroundMuted} />}
+                <Text selectable={false} numberOfLines={2}
+                  style={[styles.detail, { flexShrink: 1, minWidth: 0 }, projectFallback ? { color: projectFallback } : null]}>
                   {workspace.project}
                 </Text>
               </View>
@@ -646,7 +649,7 @@ export function SubagentLine({ row, indent, compact, theme, title, indicator, se
         rowGap={tree ? RELATION_ROW_GAP : 0}
       />
       {look.showStatusDots && (
-        <StatusDot inTree theme={theme} color={indicatorColor(indicator, theme)} running={indicator === "running"} />
+        <StatusDot inTree theme={theme} color={indicatorColor(indicator, look, theme)} running={indicator === "running"} />
       )}
       <Text
         selectable={false}

@@ -98,6 +98,21 @@ export const appearanceDocument = defineSettings({
     /** Shared by local branches, the relation tree and cross-workspace rails. */
     relationWidth: z.literal(RELATION_WIDTHS).default(2),
     relationColor: z.string().regex(/^#[0-9a-f]{6}$/i).nullable().default(null),
+    /** Default colors used when a host, group, project or workspace has no individual choice. */
+    entityColors: z.object({
+      host: z.string().regex(/^#[0-9a-f]{6}$/i).nullable().default(null),
+      group: z.string().regex(/^#[0-9a-f]{6}$/i).nullable().default(null),
+      project: z.string().regex(/^#[0-9a-f]{6}$/i).nullable().default(null),
+      workspace: z.string().regex(/^#[0-9a-f]{6}$/i).nullable().default(null),
+    }).default({ host: null, group: null, project: null, workspace: null }),
+    /** Status colors shown in dots and section headings. Running keeps its separate mark color. */
+    statusColors: z.object({
+      needsInput: z.string().regex(/^#[0-9a-f]{6}$/i).nullable().default(null),
+      failed: z.string().regex(/^#[0-9a-f]{6}$/i).nullable().default(null),
+      attention: z.string().regex(/^#[0-9a-f]{6}$/i).nullable().default(null),
+      waiting: z.string().regex(/^#[0-9a-f]{6}$/i).nullable().default(null),
+      done: z.string().regex(/^#[0-9a-f]{6}$/i).nullable().default(null),
+    }).default({ needsInput: null, failed: null, attention: null, waiting: null, done: null }),
     /** Order of workspaces inside a project. Times sort newest first, like the app. */
     workspaceSort: z.enum(WORKSPACE_SORTS).default("name"),
     /** `branch` shows the branch name where the workspace has one. */

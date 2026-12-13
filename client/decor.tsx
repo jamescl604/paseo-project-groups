@@ -3,7 +3,7 @@ import { Icon, Modal, ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { Decoration, DecorationKind, DecorationsValues } from "../shared/settings";
-import { useLook } from "./look";
+import { useLook, type Look } from "./look";
 import { useT } from "./i18n";
 import { searchIcons } from "./lucide-names";
 import { firstGraphemes } from "./text";
@@ -194,6 +194,15 @@ function IconCell({
       {children}
     </Pressable>
   );
+}
+
+export function entityDefaultColor(kind: DecorationKind, look: Look, theme: Theme): string | null {
+  switch (kind) {
+    case "hosts": return look.entityColors.host ?? theme.colors.accent;
+    case "groups": return look.entityColors.group;
+    case "projects": return look.entityColors.project;
+    case "workspaces": return look.entityColors.workspace;
+  }
 }
 
 export function decorationColors(item: Decoration, theme: Theme) {

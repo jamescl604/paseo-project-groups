@@ -45,6 +45,7 @@ const TABS = [
   { key: "lines", icon: "GitBranch" },
   { key: "appearance", icon: "Type" },
   { key: "workspaces", icon: "PanelsTopLeft" },
+  { key: "colors", icon: "Palette" },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
@@ -286,6 +287,8 @@ function Preview({ values, theme, compact, showTabs }: {
   const title = look.workspaceTitle === "branch" ? branch : t("settings.sampleWorkspace");
   const showBranch = look.showBranch && look.workspaceTitle !== "branch";
   const folded = (status: "needs_input" | "running") => (look.showFoldedStatus ? status : "done");
+  const entity = look.entityColors;
+  const status = look.statusColors;
   // Rows read the look from context, so the sample uses the values being chosen.
   return (
     <LookContext.Provider value={look}>
@@ -300,19 +303,19 @@ function Preview({ values, theme, compact, showTabs }: {
       >
         <View style={styles.header}>
           <Icon name="ChevronDown" size={look.icon - 1} color={muted} />
-          {look.showIcons && <Icon name="Folder" size={look.icon} color={muted} />}
-          <Text style={styles.groupName}>{t("settings.sampleGroup")}</Text>
+          {look.showIcons && <Icon name="Folder" size={look.icon} color={entity.group ?? muted} />}
+          <Text style={[styles.groupName, entity.group ? { color: entity.group } : null]}>{t("settings.sampleGroup")}</Text>
           <Text style={styles.detail}>2</Text>
         </View>
         <View style={[styles.row, { paddingLeft: look.projectIndent }]}>
           <Icon name="ChevronDown" size={look.icon - 1} color={muted} />
-          {look.showProjectIcons ? <Icon name="Folder" size={look.icon} color={muted} /> : null}
-          <Text style={styles.projectName}>my-app</Text>
+          {look.showProjectIcons ? <Icon name="Folder" size={look.icon} color={entity.project ?? muted} /> : null}
+          <Text style={[styles.projectName, entity.project ? { color: entity.project } : null]}>my-app</Text>
         </View>
         <View style={[styles.row, styles.rounded, styles.selected, { paddingLeft: look.workspaceIndent - 4 }]}>
-          {dot(theme.colors.accent, true)}
+          {dot(look.runningColor ?? theme.colors.accent, true)}
           <View style={{ flex: 1, minWidth: 0, paddingVertical: 3 }}>
-            <Text numberOfLines={1} style={{ color: theme.colors.foreground, fontSize: look.text, lineHeight: look.line }}>
+            <Text numberOfLines={1} style={{ color: entity.workspace ?? theme.colors.foreground, fontSize: look.text, lineHeight: look.line }}>
               {title}
             </Text>
             {((look.showHostTags && !look.byHost) || showBranch || look.showLabels) && (
@@ -363,17 +366,17 @@ function Preview({ values, theme, compact, showTabs }: {
           </>
         )}
         <View style={[styles.row, { paddingLeft: look.workspaceIndent }]}>
-          {dot(theme.colors.statusSuccess)}
-          <Text numberOfLines={1} style={styles.workspaceName}>
+          {dot(status.done ?? theme.colors.statusSuccess)}
+          <Text numberOfLines={1} style={[styles.workspaceName, entity.workspace ? { color: entity.workspace } : null]}>
             main
           </Text>
         </View>
         <View style={[styles.row, { paddingLeft: look.projectIndent }]}>
           <Icon name="ChevronRight" size={look.icon - 1} color={muted} />
           {look.showIcons && <Badged status={folded("needs_input")} theme={theme} reserve={look.showFoldedStatus}>
-            {look.showProjectIcons ? <Icon name="Folder" size={look.icon} color={muted} /> : null}
+            {look.showProjectIcons ? <Icon name="Folder" size={look.icon} color={entity.project ?? muted} /> : null}
           </Badged>}
-          <Text style={styles.projectName}>api-server</Text>
+          <Text style={[styles.projectName, entity.project ? { color: entity.project } : null]}>api-server</Text>
           {!look.showIcons && <StatusBadge status={folded("needs_input")} theme={theme} backdrop={false} />}
           <Text style={styles.detail}>3</Text>
         </View>
@@ -381,9 +384,9 @@ function Preview({ values, theme, compact, showTabs }: {
         <View style={styles.header}>
           <Icon name="ChevronRight" size={look.icon - 1} color={muted} />
           {look.showIcons && <Badged status={folded("running")} theme={theme} reserve={look.showFoldedStatus}>
-            <Icon name="Folder" size={look.icon} color={muted} />
+            <Icon name="Folder" size={look.icon} color={entity.group ?? muted} />
           </Badged>}
-          <Text style={styles.groupName}>{t("settings.sampleGroup2")}</Text>
+          <Text style={[styles.groupName, entity.group ? { color: entity.group } : null]}>{t("settings.sampleGroup2")}</Text>
           {!look.showIcons && <StatusBadge status={folded("running")} theme={theme} backdrop={false} />}
           <Text style={styles.detail}>4</Text>
         </View>
@@ -431,6 +434,10 @@ export function AppearanceSettings({ theme, layout }: PluginSurfaceProps) {
       if (!saved) setPending(null);
     });
   };
+  const setEntityColor = (key: keyof AppearanceValues["entityColors"]) => (color: string | null) =>
+    update({ entityColors: { ...values.entityColors, [key]: color } });
+  const setStatusColor = (key: keyof AppearanceValues["statusColors"]) => (color: string | null) =>
+    update({ statusColors: { ...values.statusColors, [key]: color } });
 
   return (
     <View style={{ gap: 24 }}>
@@ -451,8 +458,6 @@ export function AppearanceSettings({ theme, layout }: PluginSurfaceProps) {
           {tab === "activity" && (
             <>
               <IndicatorPicker theme={theme} values={values} onChange={(runningIndicator) => update({ runningIndicator })} />
-              <ColorPicker title={t("settings.runningColor")} theme={theme}
-                value={values.runningColor} onChange={(runningColor) => update({ runningColor })} />
               <SettingsSection title={t("settings.statusLocation")}>
                 <SettingsCard>
                   <SettingsSwitch
@@ -487,6 +492,36 @@ export function AppearanceSettings({ theme, layout }: PluginSurfaceProps) {
                   onValueChange={(showRelations) => update({ showRelations })}
                 />
               </SettingsCard>
+            </>
+          )}
+          {tab === "colors" && (
+            <>
+              <Text style={{ fontSize: 13, lineHeight: 19, color: theme.colors.foregroundMuted }}>
+                {t("settings.entityColorsHint")}
+              </Text>
+              <ColorPicker title={t("settings.hostColor")} theme={theme}
+                value={values.entityColors.host} onChange={setEntityColor("host")} />
+              <ColorPicker title={t("settings.groupColor")} theme={theme}
+                value={values.entityColors.group} onChange={setEntityColor("group")} />
+              <ColorPicker title={t("settings.projectColor")} theme={theme}
+                value={values.entityColors.project} onChange={setEntityColor("project")} />
+              <ColorPicker title={t("settings.workspaceColor")} theme={theme}
+                value={values.entityColors.workspace} onChange={setEntityColor("workspace")} />
+              <Text style={{ fontSize: 13, lineHeight: 19, color: theme.colors.foregroundMuted, marginTop: 8 }}>
+                {t("settings.statusColorsHint")}
+              </Text>
+              <ColorPicker title={t("status.needs_input")} theme={theme}
+                value={values.statusColors.needsInput} onChange={setStatusColor("needsInput")} />
+              <ColorPicker title={t("status.failed")} theme={theme}
+                value={values.statusColors.failed} onChange={setStatusColor("failed")} />
+              <ColorPicker title={t("settings.runningColor")} theme={theme}
+                value={values.runningColor} onChange={(runningColor) => update({ runningColor })} />
+              <ColorPicker title={t("status.attention")} theme={theme}
+                value={values.statusColors.attention} onChange={setStatusColor("attention")} />
+              <ColorPicker title={t("display.waiting")} theme={theme}
+                value={values.statusColors.waiting} onChange={setStatusColor("waiting")} />
+              <ColorPicker title={t("display.done")} theme={theme}
+                value={values.statusColors.done} onChange={setStatusColor("done")} />
             </>
           )}
           {tab === "appearance" && (

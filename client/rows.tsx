@@ -11,7 +11,7 @@ import { Icon, TextInput } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useDrag, useDragHandle, useDragSlot } from "./drag";
-import { DecorIcon, decorationColors, useDecorations } from "./decor";
+import { DecorIcon, decorationColors, entityDefaultColor, useDecorations } from "./decor";
 import { useT } from "./i18n";
 import { useLook, type Look } from "./look";
 import { LabelChip, labelKey, useLabelCatalog } from "./labels";
@@ -281,6 +281,8 @@ export function GroupHeader({
   const decorations = useDecorations();
   const decoration = decorations.get("groups", group.id);
   const colors = decorationColors(decoration, view.theme);
+  const fallback = entityDefaultColor("groups", look, view.theme);
+  const groupNameColor = colors.name ?? fallback;
   const decorate = useCallback(() => {
     if (controller.recentlyDropped()) return;
     decorations.open({ kind: "groups", key: group.id, name: group.name });
@@ -341,7 +343,7 @@ export function GroupHeader({
                 <DecorIcon
                   icon={decoration.icon}
                   fallback={null}
-                  color={colors.icon ?? muted}
+                  color={colors.icon ?? fallback ?? muted}
                   size={look.icon}
                 />
               </Pressable>
@@ -351,7 +353,7 @@ export function GroupHeader({
         <Text
           selectable={false}
           numberOfLines={1}
-          style={[styles.groupName, colors.name ? { color: colors.name } : null]}
+          style={[styles.groupName, groupNameColor ? { color: groupNameColor } : null]}
         >
           {group.name}
         </Text>
@@ -398,8 +400,9 @@ export function GroupHeader({
 
 export function HostDetail({ label, theme, hostId }: { label: string; theme: Theme; hostId?: string }) {
   const decorations = useDecorations();
-  const color = (hostId && decorationColors(decorations.get("hosts", hostId), theme).icon) ?? theme.colors.accent;
   const look = useLook();
+  const color = (hostId && decorationColors(decorations.get("hosts", hostId), theme).icon)
+    ?? entityDefaultColor("hosts", look, theme)!;
   const styles = useRowStyles(theme);
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 3, minWidth: 0, flexShrink: 1 }}>
@@ -490,16 +493,22 @@ export function EmptyGroupRow({ groupId, view }: { groupId: string; view: Plugin
   );
 }
 
-const INDICATOR_COLOR = {
-  running: "accent",
-  needs_input: "statusWarning",
-  failed: "statusDanger",
-  attention: "statusSuccess",
-} as const;
+/** The configured color for a status, falling back to the theme's semantic colors. */
+export function statusColor(indicator: string, look: Look, theme: Theme): string {
+  switch (indicator) {
+    case "running": return look.runningColor ?? theme.colors.accent;
+    case "needs_input": return look.statusColors.needsInput ?? theme.colors.statusWarning;
+    case "failed": return look.statusColors.failed ?? theme.colors.statusDanger;
+    case "attention": return look.statusColors.attention ?? theme.colors.statusSuccess;
+    case "waiting": return look.statusColors.waiting ?? theme.colors.statusWarning;
+    case "done": return look.statusColors.done ?? theme.colors.statusSuccess;
+    default: return theme.colors.foreground;
+  }
+}
 
-/** The status dot color for an indicator; transparent when done. */
-export function indicatorColor(indicator: WorkspaceIndicator, theme: Theme): string {
-  return indicator === "done" ? "transparent" : theme.colors[INDICATOR_COLOR[indicator]];
+/** The status dot color; done stays invisible like Paseo. */
+export function indicatorColor(indicator: WorkspaceIndicator, look: Look, theme: Theme): string {
+  return indicator === "done" ? "transparent" : statusColor(indicator, look, theme);
 }
 
 export function StatusDot({ color, running = false, theme, inTree = false }: {
@@ -598,9 +607,9 @@ export function StatusBadge({
   backdrop: boolean;
 }) {
   const t = useT();
-  const { runningIndicator, runningColor } = useLook();
+  const look = useLook();
   if (status === "done") return null;
-  const color = theme.colors[INDICATOR_COLOR[status]];
+  const color = statusColor(status, look, theme);
   return (
     <View
       accessible
@@ -617,7 +626,7 @@ export function StatusBadge({
       }}
     >
       {status === "running" ? (
-        <RunningSpinner color={runningColor ?? (isPet(runningIndicator) ? theme.colors.foreground : color)} size={10} kind={runningIndicator} />
+        <RunningSpinner color={look.runningColor ?? (isPet(look.runningIndicator) ? theme.colors.foreground : color)} size={10} kind={look.runningIndicator} />
       ) : status === "needs_input" ? (
         <Icon name="CircleAlert" size={11} color={color} />
       ) : (
@@ -727,6 +736,8 @@ export function WorkspaceRow({
   const t = useT();
   const decoration = useDecorations().get("workspaces", reference.key);
   const { icon: iconColor, name: nameColor } = decorationColors(decoration, view.theme);
+  const fallback = entityDefaultColor("workspaces", look, view.theme);
+  const workspaceNameColor = nameColor ?? fallback;
   const workspace = useWorkspace(reference, (item) => ({
     title: (look.workspaceTitle === "branch" ? item.branch : null) ?? item.title ?? item.name,
     indicator: item.indicator,
@@ -746,7 +757,7 @@ export function WorkspaceRow({
   const labels = look.showLabels ? workspace.labels : [];
   const hasMeta = Boolean(look.hostNames?.has(reference.hostId) || project || branch || labels.length);
   const active = view.active.workspace?.key === reference.key && !(tabs?.expanded && tabs.selected);
-  const color = indicatorColor(workspace.indicator, view.theme);
+  const color = indicatorColor(workspace.indicator, look, view.theme);
   const trailing =
     look.trailing === "diff" && (workspace.additions || workspace.deletions) ? (
       <Text selectable={false} numberOfLines={1} style={styles.detail}>
@@ -778,7 +789,7 @@ export function WorkspaceRow({
     >
       {look.showStatusDots ? <StatusDot theme={view.theme} color={color} running={workspace.indicator === "running"} /> : null}
       {look.showIcons && decoration.icon && (
-        <DecorIcon icon={decoration.icon} fallback={null} color={iconColor ?? view.theme.colors.foregroundMuted} size={look.icon} />
+        <DecorIcon icon={decoration.icon} fallback={null} color={iconColor ?? fallback ?? view.theme.colors.foregroundMuted} size={look.icon} />
       )}
       <View style={{ flex: 1, minWidth: 0, paddingVertical: hasMeta ? 3 : 0 }}>
         <Text
@@ -786,7 +797,7 @@ export function WorkspaceRow({
           numberOfLines={1}
           style={[
             titleStyle,
-            nameColor ? { color: nameColor } : null,
+            workspaceNameColor ? { color: workspaceNameColor } : null,
             look.grouping === "status" || active || hover.hovered ? { opacity: 1 } : null,
           ]}
         >
@@ -862,6 +873,8 @@ export function MetaLine({
   const decorations = useDecorations();
   const custom = projectRef ? decorations.get("projects", projectRef.key) : null;
   const colors = custom && decorationColors(custom, theme);
+  const projectFallback = entityDefaultColor("projects", look, theme);
+  const projectNameColor = colors?.name ?? projectFallback;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 4, minWidth: 0, overflow: "hidden" }}>
       {host && <HostDetail hostId={hostId} label={host} theme={theme} />}
@@ -871,11 +884,11 @@ export function MetaLine({
           {projectRef && custom ? (
             look.showIcons && (custom.icon || look.showProjectIcons) ? (
               <ProjectIcon reference={projectRef} icon={custom.icon} size={look.small}
-                color={colors?.icon ?? theme.colors.foregroundMuted} />
+                color={colors?.icon ?? projectFallback ?? theme.colors.foregroundMuted} />
             ) : null
           ) : look.showIcons && <Icon name="Folder" size={look.small} color={theme.colors.foregroundMuted} />}
           <Text selectable={false} numberOfLines={1}
-            style={[styles.detail, { flexShrink: 1 }, colors?.name ? { color: colors.name } : null]}>
+            style={[styles.detail, { flexShrink: 1 }, projectNameColor ? { color: projectNameColor } : null]}>
             {project}
           </Text>
         </View>
@@ -1018,6 +1031,8 @@ export function ProjectBlock({
   const decorations = useDecorations();
   const decoration = decorations.get("projects", reference.key);
   const colors = decorationColors(decoration, view.theme);
+  const fallback = entityDefaultColor("projects", look, view.theme);
+  const projectColorName = colors.name ?? fallback;
   const decorate = useCallback(() => {
     if (controller.recentlyDropped()) return;
     decorations.open({ kind: "projects", key: reference.key, name });
@@ -1090,7 +1105,7 @@ export function ProjectBlock({
                     <ProjectIcon
                       reference={reference}
                       icon={decoration.icon}
-                      color={colors.icon ?? muted}
+                      color={colors.icon ?? fallback ?? muted}
                       size={look.icon}
                     />
                   </Pressable>
@@ -1101,7 +1116,7 @@ export function ProjectBlock({
               <Text
                 selectable={false}
                 numberOfLines={1}
-                style={[nameText, colors.name ? { color: colors.name } : null]}
+                style={[nameText, projectColorName ? { color: projectColorName } : null]}
               >
                 {name}
               </Text>
@@ -1165,15 +1180,7 @@ export function StatusHeading({ status, title, count, theme }: {
 }) {
   const look = useLook();
   const styles = useRowStyles(theme);
-  const colors: Record<string, string> = {
-    running: look.runningColor ?? theme.colors.accent,
-    needs_input: theme.colors.statusWarning,
-    waiting: theme.colors.statusWarning,
-    failed: theme.colors.statusDanger,
-    attention: theme.colors.statusSuccess,
-    done: theme.colors.statusSuccess,
-  };
-  const color = colors[status] ?? theme.colors.foreground;
+  const color = statusColor(status, look, theme);
   return (
     <View style={styles.header}>
       {look.showIcons && <Icon name={STATUS_ICONS[status] ?? "Circle"} color={color} size={look.icon} />}

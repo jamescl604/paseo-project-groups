@@ -10,7 +10,7 @@ import {
   type AppearanceValues,
   type RowTrailing,
 } from "../shared/settings";
-import { decorationColors, HostColorButton, useDecorations, type Decorations } from "./decor";
+import { decorationColors, entityDefaultColor, HostColorButton, useDecorations, type Decorations } from "./decor";
 import { useT } from "./i18n";
 import { useLook, useViewActions } from "./look";
 import { useSettingsSaver } from "./save";
@@ -208,6 +208,7 @@ function FilterChoices({ page, values, update, decorations, onClose, ...row }: {
   theme: Theme; compact: boolean;
 }) {
   const t = useT();
+  const look = useLook();
   const hosts = useHosts();
   const projects = useProjects({ orderBy: "displayName" });
   const labels = useWorkspaces({ groupBy: (item) => item.labels ?? [] });
@@ -223,7 +224,8 @@ function FilterChoices({ page, values, update, decorations, onClose, ...row }: {
     <Separator theme={row.theme} />
     {page === "host" && hosts.map(({ serverId, label }) => {
       const name = label || serverId;
-      const color = decorationColors(decorations.get("hosts", serverId), row.theme).icon ?? row.theme.colors.accent;
+      const color = decorationColors(decorations.get("hosts", serverId), row.theme).icon
+        ?? entityDefaultColor("hosts", look, row.theme)!;
       return (
         <View key={serverId} style={{ flexDirection: "row", alignItems: "center" }}>
           <View style={{ flex: 1 }}>

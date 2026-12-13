@@ -18,6 +18,7 @@ This branch builds on [Project Groups 1.8.0](https://github.com/topar12/paseo-pr
 - Right-click a project or workspace on desktop to open the plugin’s action dialog. The [sidebar SDK](https://paseo.sh/docs/plugins/sidebar-views.md) does not expose the built-in project and workspace menus. The existing action buttons remain available.
 - In a workspace’s **⋯** menu, **Open in file manager** asks the plugin host’s desktop to open that workspace’s folder, including a linked worktree. If you are connected remotely, the window appears on the host. Other hosts and machines without a desktop can still use **Copy path**.
 - Open **Change icon and color** for a group, project or workspace. Choose **Icon color** or **Name color**, then select a swatch, enter six hex digits, open **Color wheel** or select **Match theme**. The latter follows the active accent. **Same as icon** re-links the name. Emoji retain their own colors.
+- In **Appearance → Colors**, set defaults for hosts, groups, projects and workspaces, and override the colors used for status headings and dots. Choosing **Default color** returns that picker to its theme fallback. An item with its own **Change icon and color** choice still overrides these defaults.
 
 ## Updating from upstream
 

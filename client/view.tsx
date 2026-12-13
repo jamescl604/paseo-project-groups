@@ -27,6 +27,7 @@ import {
 } from "../shared/settings";
 import {
   DecorateDialog,
+  entityDefaultColor,
   HostColorButton,
   DecorationsContext,
   DecorIcon,
@@ -1209,7 +1210,8 @@ function GroupsList(view: PluginSidebarViewProps & {
       membersOf(group.id).length || (!filtering && (!id || (!group.projects.length && id === hostIds[0]))));
     if (filtering && !visibleGroups.length && !keys.length) return null;
     const hostKey = `h:${id}`;
-    const hostColor = (id && decorationColors(decorations.get("hosts", id), view.theme).icon) ?? view.theme.colors.accent;
+    const hostColor = (id && decorationColors(decorations.get("hosts", id), view.theme).icon)
+      ?? entityDefaultColor("hosts", look, view.theme)!;
     const projectBlock = (reference: ProjectRef, groupId: string | null, nested = false): ReactNode => {
       const children = nested
         ? []

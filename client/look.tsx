@@ -38,6 +38,8 @@ export interface Look {
   showStatusDots: boolean;
   runningIndicator: RunningIndicator;
   runningColor: string | null;
+  entityColors: AppearanceValues["entityColors"];
+  statusColors: AppearanceValues["statusColors"];
   showFoldedStatus: boolean;
   trailing: RowTrailing;
   showBranch: boolean;
@@ -99,6 +101,8 @@ export function lookFrom(values: AppearanceValues): Look {
     showStatusDots: values.showStatusDots,
     runningIndicator: values.runningIndicator,
     runningColor: values.runningColor,
+    entityColors: values.entityColors,
+    statusColors: values.statusColors,
     showFoldedStatus: values.showFoldedStatus,
     trailing: values.rowTrailing ?? (values.showDiffStats ? "diff" : "none"),
     showBranch: values.showBranch,

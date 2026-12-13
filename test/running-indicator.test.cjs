@@ -224,7 +224,11 @@ function settingsScreen(t, initial, compact = false) {
   t.after(() => act(() => renderer.unmount()));
   const preview = () => renderer.root.findByProps({ title: "Preview" });
   const press = (label) => act(() => renderer.root.findByProps({ accessibilityLabel: label }).props.onPress());
-  return { renderer, saves, preview, press };
+  // The Colors tab has one color picker per entity and status, so labels such as
+  // "Pink" appear several times. The running-color picker is the seventh picker.
+  const runningColorSwatch = (label) => renderer.root.findAllByProps({ accessibilityLabel: label })[6];
+  const pressRunningColor = (label) => act(() => runningColorSwatch(label).props.onPress());
+  return { renderer, saves, preview, press, runningColorSwatch, pressRunningColor };
 }
 
 test("all five marks are one tap away and both preview sizes follow the selection", async (t) => {
@@ -331,13 +335,14 @@ test("reduced motion leaves the selected artwork visible and releases the shared
 });
 
 test("a color tap saves only the activity color and updates the running row and folded badge", async (t) => {
-  const { renderer, saves, preview, press } = settingsScreen(t, { runningIndicator: "cat", textSize: 14 });
+  const { renderer, saves, preview, press, runningColorSwatch, pressRunningColor } = settingsScreen(t, { runningIndicator: "cat", textSize: 14 });
   const colors = () => preview().findAllByType("Icon").filter((node) => node.props.icon?.svg)
     .map((node) => node.props.color);
   assert.deepEqual(colors(), [theme.colors.foreground, theme.colors.foreground]);
-  press("Pink");
+  press("Colors");
+  pressRunningColor("Pink");
   assert.deepEqual(colors(), ["#D6409F", "#D6409F"]);
-  assert.ok(renderer.root.findByProps({ accessibilityLabel: "Pink" }).props.accessibilityState.selected);
+  assert.ok(runningColorSwatch("Pink").props.accessibilityState.selected);
   await act(async () => {});
   assert.equal(saves[0].runningColor, "#D6409F");
   assert.equal(saves[0].runningIndicator, "cat");
@@ -345,8 +350,9 @@ test("a color tap saves only the activity color and updates the running row and 
 });
 
 test("default color restores the theme without resetting the mark", async (t) => {
-  const { saves, preview, press } = settingsScreen(t, { runningIndicator: "spinner", runningColor: "#D6409F" });
-  press("Default color");
+  const { saves, preview, press, pressRunningColor } = settingsScreen(t, { runningIndicator: "spinner", runningColor: "#D6409F" });
+  press("Colors");
+  pressRunningColor("Default color");
   await act(async () => {});
   assert.equal(saves[0].runningColor, null);
   assert.equal(saves[0].runningIndicator, "spinner");
