@@ -35,7 +35,7 @@ export function createProjectActions(connection: DaemonConnection) {
         const listed = await call(() => ownProjects(daemon));
         if (!listed.projectIds.includes(projectId)) throw new Error(NOT_ON_THIS_DAEMON);
         const result = await call(() => {
-          console.log(`[project-groups] removing project ${projectId}`);
+          console.log(`[project-groups-plus] removing project ${projectId}`);
           return daemon.removeProject(projectId);
         });
         return { removedWorkspaceIds: [...(result?.removedWorkspaceIds ?? [])] };

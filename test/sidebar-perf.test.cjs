@@ -165,7 +165,7 @@ function createPerfHarness({
   const reactQuery = {
     useQuery: (opts) => {
       const key = opts?.queryKey ?? [];
-      if (key[0] === "project-groups" && key[1] === "labels") {
+      if (key[0] === "project-groups-plus" && key[1] === "labels") {
         labelQueryCalls.push({ hostId: key[2] });
         if (typeof opts.queryFn === "function") void opts.queryFn();
         const labels = labelCatalogByHost[key[2]] ?? null;

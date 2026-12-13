@@ -42,7 +42,7 @@ export default function contribute(client: SidebarClient) {
       Component: AppearanceSettings,
     }),
     client.addSidebarView({
-      id: "project-groups",
+      id: "project-groups-plus",
       title: messages.message("plugin.viewTitle"),
       description: messages.message("plugin.viewDescription"),
       Component: SidebarView,

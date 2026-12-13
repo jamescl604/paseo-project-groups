@@ -1,12 +1,12 @@
 {
-  "name": "paseo-project-groups",
+  "name": "paseo-project-groups-plus",
   "private": true,
   "version": "1.8.0",
   "description": "Group projects, track running subagents and open their work directly from the Paseo sidebar.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/topar12/paseo-project-groups.git"
+    "url": "git+https://github.com/jamescl604/paseo-project-groups.git"
   },
   "files": [
     "paseo-plugin.json",

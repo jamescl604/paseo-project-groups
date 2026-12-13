@@ -22,7 +22,7 @@ export function ProjectIcon({
   const readIcon = useRpc(projectIconRpc);
   const [failedUri, setFailedUri] = useState<string | null>(null);
   const query = useQuery({
-    queryKey: ["project-groups", "project-icon", reference.hostId, reference.id, revision],
+    queryKey: ["project-groups-plus", "project-icon", reference.hostId, reference.id, revision],
     queryFn: () => readIcon({ hostId: reference.hostId, projectId: reference.id, revision }),
     enabled: !icon,
     staleTime: Infinity,

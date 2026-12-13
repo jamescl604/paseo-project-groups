@@ -5,7 +5,7 @@ This branch builds on [Project Groups 1.8.0](https://github.com/topar12/paseo-pr
 ## Using the sidebar
 
 - Search matches workspace names, titles, branches, labels, project names and hosts in both views. Clear the field to restore your folds.
-- Under **Project groups → Appearance**, turn search off, name the default group (initially **Other**) or enable **Group projects by host**. These preferences are per device. The default group automatically collects projects with no assignment.
+- Under **Project Groups Plus → Appearance**, turn search off, name the default group (initially **Other**) or enable **Group projects by host**. These preferences are per device. The default group automatically collects projects with no assignment.
 - Host view applies to **By project**. Pinned workspaces appear under their own projects. A project nested under a parent on another host appears on its own host. Switching back restores the original nesting. Groups are shared across hosts, including their names, colors and fold state.
 - Right-click a project or workspace on desktop to open the plugin’s action dialog. The [sidebar SDK](https://paseo.sh/docs/plugins/sidebar-views.md) does not expose the built-in project and workspace menus. The existing action buttons remain available.
 - Open a group’s icon and color dialog. Choose **Icon color** or **Name color**, then select a swatch, enter six hex digits, open **Color wheel** or select **Match theme**. The latter follows the active accent. **Same as icon** re-links the name. Emoji retain their own colors.
@@ -28,4 +28,4 @@ npm run typecheck
 npm test
 ```
 
-Resolve any conflicts and review the tests before pushing sidebar-preferences to origin. The plugin keeps the original project-groups ID so a live trial replaces the existing source. Record its revision and back up settings first. Avoid removing the plugin because removal deletes settings.
+Resolve any conflicts and review the tests before pushing sidebar-preferences to origin. The fork uses `project-groups-plus` for its plugin and sidebar view. Select **Project Groups Plus** under **Settings → Sidebar → View**. To switch back, enable the original and select **Project groups**. The two plugins store settings independently.

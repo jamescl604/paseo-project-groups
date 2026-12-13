@@ -8,7 +8,7 @@ const en = {
     attention: "Ready to review",
   },
   plugin: {
-    viewTitle: "Project groups",
+    viewTitle: "Project Groups Plus",
     viewDescription: "Group projects and open running subagents from the sidebar.",
     settingsTitle: "Appearance",
   },
@@ -295,7 +295,7 @@ const ko = {
     attention: "검토 대기",
   },
   plugin: {
-    viewTitle: "프로젝트 그룹",
+    viewTitle: "프로젝트 그룹 Plus",
     viewDescription: "프로젝트를 그룹으로 묶고 실행 중인 하위 에이전트를 사이드바에서 엽니다.",
     settingsTitle: "보기 설정",
   },
@@ -567,7 +567,7 @@ const zhCN = {
     attention: "待查看",
   },
   plugin: {
-    viewTitle: "项目分组",
+    viewTitle: "项目分组 Plus",
     viewDescription: "为项目分组，从侧栏打开运行中的子 Agent。",
     settingsTitle: "外观",
   },
@@ -843,7 +843,7 @@ const es = {
     attention: "Listo para revisar",
   },
   plugin: {
-    viewTitle: "Grupos de proyectos",
+    viewTitle: "Grupos de proyectos Plus",
     viewDescription: "Agrupa proyectos y abre subagentes en ejecución desde la barra lateral.",
     settingsTitle: "Apariencia",
   },

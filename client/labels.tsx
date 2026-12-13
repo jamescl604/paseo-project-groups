@@ -91,7 +91,7 @@ function cachedColorMap(labels: readonly LabelDefinition[] | null | undefined): 
 export function useLabelCatalog(hostId: string) {
   const read = useRpc(labelCatalogRpc);
   const client = useQueryClient();
-  const queryKey = ["project-groups", "labels", hostId];
+  const queryKey = ["project-groups-plus", "labels", hostId];
   const query = useQuery({
     queryKey,
     queryFn: () => read({ hostId }),
@@ -99,7 +99,7 @@ export function useLabelCatalog(hostId: string) {
     retry: 1,
   });
   const refresh = useCallback(
-    () => client.invalidateQueries({ queryKey: ["project-groups", "labels", hostId] }),
+    () => client.invalidateQueries({ queryKey: ["project-groups-plus", "labels", hostId] }),
     [client, hostId],
   );
   const labels = query.data?.labels ?? null;

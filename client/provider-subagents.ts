@@ -11,7 +11,7 @@ function useProviderList(refs: readonly AgentRef[], live: boolean) {
   const read = useRpc(providerSubagentsRpc);
   const parents = refs.map(({ hostId, id }) => ({ hostId, id }));
   const { data } = useQuery({
-    queryKey: ["project-groups", "provider-subagents", live, parents],
+    queryKey: ["project-groups-plus", "provider-subagents", live, parents],
     enabled: parents.length > 0,
     queryFn: () => read({ parents }),
     refetchInterval: (query) => live || query.state.data?.subagents.some((item) => item.status === "running")

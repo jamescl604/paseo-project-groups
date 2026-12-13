@@ -1,22 +1,22 @@
 {
-  "id": "project-groups",
-  "name": "Project groups",
-  "description": "Group projects, track running subagents and open their work directly from the Paseo sidebar.",
+  "id": "project-groups-plus",
+  "name": "Project Groups Plus",
+  "description": "A customization of Juho Lee’s Project groups with sidebar search, host grouping and theme-aware colors.",
   "icon": "assets/icon.png",
   "requirements": {
     "paseo": ">=0.16.0"
   },
   "translations": {
     "ko": {
-      "name": "프로젝트 그룹",
+      "name": "프로젝트 그룹 Plus",
       "description": "프로젝트를 그룹으로 묶고, 실행 중인 하위 에이전트의 작업 화면을 사이드바에서 바로 엽니다."
     },
     "zh-CN": {
-      "name": "项目分组",
+      "name": "项目分组 Plus",
       "description": "在侧栏中为项目分组，查看运行中的子 Agent，并直接打开它们的工作界面。"
     },
     "es": {
-      "name": "Grupos de proyectos",
+      "name": "Grupos de proyectos Plus",
       "description": "Agrupa proyectos, sigue a los subagentes en ejecución y abre su trabajo desde la barra lateral."
     }
   }
