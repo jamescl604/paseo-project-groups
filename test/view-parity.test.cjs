@@ -683,6 +683,40 @@ test("group color controls persist independent hex and theme values", (t) => {
   assert.equal(wheelColor(0, 0, 1), "#FFFFFF");
 });
 
+test("the Other group opens the group color editor and applies its color", async (t) => {
+  const data = parityFixture();
+  for (const sidebarView of ["project", "host"]) {
+    const title = "Other";
+    const harness = makeHarness({
+      locale: "en",
+      projects: data.projects,
+      workspaces: data.workspaces,
+      agents: data.agents,
+      groups: [],
+      appearance: { sidebarView },
+    });
+    const renderer = harness.mount();
+    t.after(() => harness.unmount());
+    const { UngroupedHeader } = harness.load("client/rows.tsx");
+    const decorate = () => renderer.root.findAllByProps({
+      accessibilityLabel: `Change icon and color of ${title}`,
+      accessibilityRole: "button",
+    });
+    assert.ok(decorate().length > 0);
+    assert.equal(renderer.root.findByType(UngroupedHeader).findAllByProps({ name: "Folder" }).length, 1);
+
+    await act(async () => decorate()[0].props.onPress());
+    await act(async () => renderer.root.findByProps({ accessibilityLabel: "Orange" }).props.onPress());
+    await act(async () => renderer.root.findByProps({ accessibilityLabel: "Done" }).props.onPress());
+
+    assert.equal(harness.savedDecorations().groups.ungrouped.color, "#F76B15");
+    const header = renderer.root.findByType(UngroupedHeader);
+    assert.equal(header.findByProps({ name: "Folder" }).props.color, "#F76B15");
+    const label = header.findAllByType("Text").find((node) => textOf(node) === title);
+    assert.equal(flattenStyle(label.props.style).color, "#F76B15");
+  }
+});
+
 for (const compact of [false, true]) {
   test("icon-only create and view picker preserve search and workspace status, compact=" + compact, async (t) => {
     const data = parityFixture();

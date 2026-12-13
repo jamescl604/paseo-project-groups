@@ -23,6 +23,9 @@ import type { ProjectGroup } from "../shared/settings";
 
 type Theme = PluginSidebarViewProps["theme"];
 
+/** The built-in Other section is not a ProjectGroup, so its decoration uses a reserved key. */
+export const UNGROUPED_DECORATION_KEY = "ungrouped";
+
 export function rowStyles(theme: Theme, look: Look) {
   return {
     row: {
@@ -441,7 +444,16 @@ export function UngroupedHeader({
   const slotRef = useDragSlot(hostId ? `ungrouped:${hostId}` : "ungrouped", { kind: "ungrouped", hostId });
   const title = hostLabel ? `${look.otherName} · ${hostLabel}` : look.otherName;
   const controller = useDrag();
+  const hover = useHover(view.layout);
+  const decorations = useDecorations();
+  const decoration = decorations.get("groups", UNGROUPED_DECORATION_KEY);
+  const colors = decorationColors(decoration, view.theme);
+  const fallback = entityDefaultColor("groups", look, view.theme);
+  const groupNameColor = colors.name ?? fallback;
   const muted = view.theme.colors.foregroundMuted;
+  const decorate = useCallback(() => {
+    decorations.open({ kind: "groups", key: UNGROUPED_DECORATION_KEY, name: title });
+  }, [decorations, title]);
   const toggle = useCallback(() => {
     if (controller.recentlyDropped()) return;
     onToggle();
@@ -458,22 +470,48 @@ export function UngroupedHeader({
         accessibilityState={{ expanded: !collapsed }}
         {...sidebarNavProps({ pgNav: "" })}
         onPress={toggle}
+        onHoverIn={hover.onHoverIn}
+        onHoverOut={hover.onHoverOut}
         style={styles.header}
       >
         {holdsActive ? <ActiveFill theme={view.theme} inset={4} /> : null}
         <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} size={look.icon - 1} color={muted} />
         {look.showIcons && (
           <Badged status={status} theme={view.theme} reserve={look.showFoldedStatus}>
-            <Icon name="Folder" size={look.icon} color={muted} />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("group.decorate", { name: title })}
+              onPress={decorate}
+            >
+              <DecorIcon
+                icon={decoration.icon}
+                fallback="Folder"
+                color={colors.icon ?? fallback ?? muted}
+                size={look.icon}
+              />
+            </Pressable>
           </Badged>
         )}
-        <Text selectable={false} numberOfLines={1} style={styles.mutedHeading}>
+        <Text selectable={false} numberOfLines={1}
+          style={[styles.mutedHeading, groupNameColor ? { color: groupNameColor } : null]}>
           {title}
         </Text>
         {!look.showIcons && <StatusBadge status={status} theme={view.theme} backdrop={false} />}
-        <Text selectable={false} style={styles.detail}>
-          {count}
-        </Text>
+        <RowActions
+          show={hover.show}
+          slots={1}
+          iconSize={look.icon}
+          detail={<Text selectable={false} style={styles.detail}>{count}</Text>}
+        >
+          <ActionButton
+            icon="Palette"
+            label={t("group.decorate", { name: title })}
+            color={muted}
+            size={look.icon}
+            onPress={decorate}
+            onHoverIn={hover.onHoverIn}
+          />
+        </RowActions>
       </Pressable>
     </View>
   );
