@@ -30,7 +30,7 @@ import { useT } from "./i18n";
 import { LANE_STEP, RAIL_ELBOW_INSET, RelationshipRail } from "./relationship-rail";
 import { DEFAULT_APPEARANCE, LookContext, lookFrom, useLook } from "./look";
 import { SubagentLine } from "./relationships";
-import { Badged, HostTag, rowStyles, StatusDot, TabDisclosure } from "./rows";
+import { Badged, StatusBadge, HostTag, rowStyles, StatusDot, TabDisclosure } from "./rows";
 import { isPet, RunningSpinner } from "./running-spinner";
 import { LabelChip } from "./labels";
 import { useSettingsSaver } from "./save";
@@ -299,6 +299,7 @@ function Preview({ values, theme, compact, showTabs }: {
       >
         <View style={styles.header}>
           <Icon name="ChevronDown" size={look.icon - 1} color={muted} />
+          {look.showIcons && <Icon name="Folder" size={look.icon} color={muted} />}
           <Text style={styles.groupName}>{t("settings.sampleGroup")}</Text>
           <Text style={styles.detail}>2</Text>
         </View>
@@ -368,20 +369,22 @@ function Preview({ values, theme, compact, showTabs }: {
         </View>
         <View style={[styles.row, { paddingLeft: look.projectIndent }]}>
           <Icon name="ChevronRight" size={look.icon - 1} color={muted} />
-          <Badged status={folded("needs_input")} theme={theme} reserve={look.showFoldedStatus}>
+          {look.showIcons && <Badged status={folded("needs_input")} theme={theme} reserve={look.showFoldedStatus}>
             {look.showProjectIcons ? <Icon name="Folder" size={look.icon} color={muted} /> : null}
-          </Badged>
+          </Badged>}
           <Text style={styles.projectName}>api-server</Text>
           {look.showHostTags && <HostTag label="Linux" theme={theme} />}
+          {!look.showIcons && <StatusBadge status={folded("needs_input")} theme={theme} backdrop={false} />}
           <Text style={styles.detail}>3</Text>
         </View>
         <View style={{ height: look.groupGap }} />
         <View style={styles.header}>
           <Icon name="ChevronRight" size={look.icon - 1} color={muted} />
-          <Badged status={folded("running")} theme={theme} reserve={look.showFoldedStatus}>
-            {null}
-          </Badged>
+          {look.showIcons && <Badged status={folded("running")} theme={theme} reserve={look.showFoldedStatus}>
+            <Icon name="Folder" size={look.icon} color={muted} />
+          </Badged>}
           <Text style={styles.groupName}>{t("settings.sampleGroup2")}</Text>
+          {!look.showIcons && <StatusBadge status={folded("running")} theme={theme} backdrop={false} />}
           <Text style={styles.detail}>4</Text>
         </View>
       </View>
@@ -540,10 +543,15 @@ export function AppearanceSettings({ theme, layout }: PluginSurfaceProps) {
                     onValueChange={(boldGroupNames) => update({ boldGroupNames })}
                   />
                   <SettingsSwitch
+                    label={t("settings.showIcons")}
+                    value={values.showIcons}
+                    onValueChange={(showIcons) => update({ showIcons })}
+                  />
+                  {values.showIcons && <SettingsSwitch
                     label={t("settings.projectIcons")}
                     value={values.showProjectIcons}
                     onValueChange={(showProjectIcons) => update({ showProjectIcons })}
-                  />
+                  />}
                   <SettingsSwitch label={t("sidebar.showSearch")} value={values.showSearch}
                     onValueChange={(showSearch) => update({ showSearch })} />
                   <SettingsSwitch label={t("sidebar.byHost")} value={values.byHost}

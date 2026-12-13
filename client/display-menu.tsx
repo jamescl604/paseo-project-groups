@@ -227,6 +227,21 @@ function DisplayMenu({
         {back}
         <Item
           {...row}
+          label={t("sidebar.byHost")}
+          icon="Server"
+          checked={values.byHost}
+          onPress={() => update({ byHost: !values.byHost })}
+        />
+        <Item
+          {...row}
+          label={t("settings.hostTags")}
+          icon="Tag"
+          checked={values.showHostTags}
+          onPress={() => update({ showHostTags: !values.showHostTags })}
+        />
+        <Separator theme={theme} />
+        <Item
+          {...row}
           label={t("display.branch")}
           icon="GitBranch"
           checked={values.showBranch}

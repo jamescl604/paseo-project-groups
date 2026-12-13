@@ -60,6 +60,7 @@ export const appearanceDocument = defineSettings({
     /** Extra space between groups, separate from row height. */
     groupSpacing: z.enum(GROUP_SPACINGS).default("small"),
     boldGroupNames: z.boolean().default(true),
+    showIcons: z.boolean().default(true),
     showProjectIcons: z.boolean().default(true),
     /** With several hosts connected, a host name tag after each project in a group. */
     showSearch: z.boolean().default(true),

@@ -85,6 +85,17 @@ test("the root lists the app's display choices, then Settings…", async (t) => 
   assert.equal(item(renderer, "display.showBackground").props["aria-checked"], false);
 });
 
+test("desktop Show reflects saved host choices and can disable grouping independently", async (t) => {
+  const { renderer, press, saved } = await openMenu({ compact: false, values: { byHost: true, showHostTags: false } });
+  t.after(() => act(() => renderer.unmount()));
+  await press("display.show");
+  assert.equal(item(renderer, "sidebar.byHost").props["aria-checked"], true);
+  assert.equal(item(renderer, "settings.hostTags").props["aria-checked"], false);
+  await press("sidebar.byHost");
+  assert.equal(saved.at(-1).byHost, false);
+  assert.equal(saved.at(-1).showHostTags, false);
+});
+
 test("a sort choice saves and closes the menu", async (t) => {
   const { renderer, press, saved } = await openMenu();
   t.after(() => act(() => renderer.unmount()));
@@ -98,6 +109,10 @@ test("Show toggles stay open and build on each other", async (t) => {
   const { renderer, press, saved } = await openMenu();
   t.after(() => act(() => renderer.unmount()));
   await press("display.show");
+  await press("sidebar.byHost");
+  await press("settings.hostTags");
+  assert.equal(saved.at(-1).byHost, true);
+  assert.equal(saved.at(-1).showHostTags, false);
   await press("display.branch");
   await press("display.labels");
   assert.equal(saved.at(-1).showBranch, true);

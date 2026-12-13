@@ -613,6 +613,14 @@ for (const byRelation of [false, true]) {
   });
 }
 
+test("global icon preference hides folders in both views without hiding workspace rows", (t) => {
+  for (const byRelation of [false, true]) {
+    const { renderer } = mountFixture(t, { showIcons: false, showProjectIcons: true }, { byRelation });
+    assert.equal(renderer.root.findAllByProps({ name: "Folder" }).length, 0);
+    assert.equal(workspaceRowTitles(renderer).length, 4);
+  }
+});
+
 test("search reveals folded matches, then restores folds without a settings write", (t) => {
   const harness = makeHarness({ ...parityFixture(), locale: "en", collapsed: ["g:g1"] });
   const renderer = harness.mount();

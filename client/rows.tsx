@@ -328,22 +328,24 @@ export function GroupHeader({
       >
         {holdsActive ? <ActiveFill theme={view.theme} inset={4} /> : null}
         <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} size={look.icon - 1} color={muted} />
-        <Badged status={status} theme={view.theme} reserve={look.showFoldedStatus}>
-          {decoration.icon ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t("group.decorate", { name: group.name })}
-              onPress={decorate}
-            >
-              <DecorIcon
-                icon={decoration.icon}
-                fallback={null}
-                color={colors.icon ?? muted}
-                size={look.icon}
-              />
-            </Pressable>
-          ) : null}
-        </Badged>
+        {look.showIcons && (
+          <Badged status={status} theme={view.theme} reserve={look.showFoldedStatus}>
+            {decoration.icon ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t("group.decorate", { name: group.name })}
+                onPress={decorate}
+              >
+                <DecorIcon
+                  icon={decoration.icon}
+                  fallback={null}
+                  color={colors.icon ?? muted}
+                  size={look.icon}
+                />
+              </Pressable>
+            ) : null}
+          </Badged>
+        )}
         <Text
           selectable={false}
           numberOfLines={1}
@@ -351,6 +353,7 @@ export function GroupHeader({
         >
           {group.name}
         </Text>
+        {!look.showIcons && <StatusBadge status={status} theme={view.theme} backdrop={false} />}
         <RowActions
           show={hover.show}
           slots={3}
@@ -461,12 +464,15 @@ export function UngroupedHeader({
       >
         {holdsActive ? <ActiveFill theme={view.theme} inset={4} /> : null}
         <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} size={look.icon - 1} color={muted} />
-        <Badged status={status} theme={view.theme} reserve={look.showFoldedStatus}>
-          {null}
-        </Badged>
+        {look.showIcons && (
+          <Badged status={status} theme={view.theme} reserve={look.showFoldedStatus}>
+            <Icon name="Folder" size={look.icon} color={muted} />
+          </Badged>
+        )}
         <Text selectable={false} numberOfLines={1} style={styles.mutedHeading}>
           {title}
         </Text>
+        {!look.showIcons && <StatusBadge status={status} theme={view.theme} backdrop={false} />}
         <Text selectable={false} style={styles.detail}>
           {count}
         </Text>
@@ -587,7 +593,7 @@ function ActiveFill({ theme, inset }: { theme: Theme; inset: number }) {
  * Paseo's folded-project badge: alert for input, spinner for running, dot otherwise.
  * `backdrop` cuts it out of the icon it sits on.
  */
-function StatusBadge({
+export function StatusBadge({
   status,
   theme,
   backdrop,
@@ -853,7 +859,7 @@ export function MetaLine({
     <View style={{ flexDirection: "row", alignItems: "center", gap: 4, minWidth: 0, overflow: "hidden" }}>
       {project ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 3, flexShrink: 1, minWidth: 0 }}>
-          <Icon name="Folder" size={look.small} color={theme.colors.foregroundMuted} />
+          {look.showIcons && <Icon name="Folder" size={look.small} color={theme.colors.foregroundMuted} />}
           <Text selectable={false} numberOfLines={1} style={[styles.detail, { flexShrink: 1 }]}>
             {project}
           </Text>
@@ -1057,24 +1063,26 @@ export function ProjectBlock({
             ) : (
               <View style={{ width: look.icon - 1 }} />
             )}
-            <Badged status={status} theme={view.theme} reserve={look.showFoldedStatus}>
-              {decoration.icon || look.showProjectIcons ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t("group.decorate", { name })}
-                  hitSlop={4}
-                  onPress={decorate}
-                  onHoverIn={hover.onHoverIn}
-                >
-                  <ProjectIcon
-                    reference={reference}
-                    icon={decoration.icon}
-                    color={decoration.color ?? muted}
-                    size={look.icon}
-                  />
-                </Pressable>
-              ) : null}
-            </Badged>
+            {look.showIcons && (
+              <Badged status={status} theme={view.theme} reserve={look.showFoldedStatus}>
+                {decoration.icon || look.showProjectIcons ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t("group.decorate", { name })}
+                    hitSlop={4}
+                    onPress={decorate}
+                    onHoverIn={hover.onHoverIn}
+                  >
+                    <ProjectIcon
+                      reference={reference}
+                      icon={decoration.icon}
+                      color={decoration.color ?? muted}
+                      size={look.icon}
+                    />
+                  </Pressable>
+                ) : null}
+              </Badged>
+            )}
             <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 }}>
               <Text
                 selectable={false}
@@ -1085,6 +1093,7 @@ export function ProjectBlock({
               </Text>
               {hostLabel ? <HostTag label={hostLabel} theme={view.theme} /> : null}
             </View>
+            {!look.showIcons && <StatusBadge status={status} theme={view.theme} backdrop={false} />}
             <RowActions
               show={hover.show}
               slots={3}

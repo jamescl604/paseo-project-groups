@@ -515,7 +515,7 @@ function AgentRowContent({
             </View>
             {workspace?.project ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 4, minWidth: 0 }}>
-                <Icon name="Folder" size={Math.max(9, look.small - 1)} color={theme.colors.foregroundMuted} />
+                {look.showIcons && <Icon name="Folder" size={Math.max(9, look.small - 1)} color={theme.colors.foregroundMuted} />}
                 <Text selectable={false} numberOfLines={2} style={[styles.detail, { flexShrink: 1, minWidth: 0 }]}>
                   {workspace.project}
                 </Text>

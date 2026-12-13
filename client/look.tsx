@@ -22,6 +22,7 @@ export interface Look {
   workspaceIndent: number;
   emptyIndent: number;
   boldGroupNames: boolean;
+  showIcons: boolean;
   showProjectIcons: boolean;
   showSearch: boolean;
   byHost: boolean;
@@ -73,7 +74,8 @@ export function lookFrom(values: AppearanceValues): Look {
     workspaceIndent: indent.workspace,
     emptyIndent: indent.project + 12,
     boldGroupNames: values.boldGroupNames,
-    showProjectIcons: values.showProjectIcons,
+    showIcons: values.showIcons,
+    showProjectIcons: values.showIcons && values.showProjectIcons,
     showSearch: values.showSearch,
     byHost: values.byHost,
     otherName: values.otherName.trim() || "Other",

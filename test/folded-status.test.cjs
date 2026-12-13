@@ -146,7 +146,7 @@ test("web rings share the document timeline without starting the native loop", (
   assert.equal(animations[1].cancelled, true);
 });
 
-function render(name, props, { showFoldedStatus, statuses, workspaces = [] }) {
+function render(name, props, { showIcons = true, showFoldedStatus, statuses, workspaces = [] }) {
   const queries = [];
   const load = createLoader({
     "@getpaseo/plugin/client": {
@@ -163,7 +163,7 @@ function render(name, props, { showFoldedStatus, statuses, workspaces = [] }) {
   const rows = load("client/rows.tsx");
   const { DEFAULT_APPEARANCE, LookContext, lookFrom } = load("client/look.tsx");
   const { DragProvider } = load("client/drag.tsx");
-  const look = lookFrom({ ...DEFAULT_APPEARANCE, showFoldedStatus, showPinned: true });
+  const look = lookFrom({ ...DEFAULT_APPEARANCE, showIcons, showFoldedStatus, showPinned: true });
   let renderer;
   act(() => {
     renderer = create(
@@ -268,7 +268,15 @@ test("the folded Ungrouped section shows the status of projects in no group", ()
   });
   assert.equal(badges.length, 1);
   assert.equal(badges[0].props.accessibilityLabel, "status.failed");
-  assert.equal(slots.length, 1);
+  assert.equal(slots.length, 0);
+  assert.equal(renderer.root.findAllByProps({ name: "Folder" }).length, 1);
+  const hidden = render("UngroupedHeader", props, {
+    showIcons: false, showFoldedStatus: true, statuses: ["failed"],
+  });
+  assert.equal(hidden.renderer.root.findAllByProps({ name: "Folder" }).length, 0);
+  assert.equal(hidden.slots.length, 0);
+  assert.equal(hidden.badges[0].props.accessibilityLabel, "status.failed");
+  act(() => hidden.renderer.unmount());
   const workspace = { project: { key: "p1" }, pinnedAt: null, background: false, archivingAt: null };
   assert.equal(queries[0].where(workspace), true);
   assert.equal(queries[0].where({ ...workspace, project: { key: "p2" } }), false);

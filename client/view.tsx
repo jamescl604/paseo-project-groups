@@ -195,7 +195,7 @@ function Ghost({ subject, reference, y, theme }: {
         transform: [{ translateY: y }],
       }}
     >
-      {reference ? (
+      {look.showIcons && (reference ? (
         <ProjectIcon
           reference={reference}
           icon={decoration.icon}
@@ -209,7 +209,7 @@ function Ghost({ subject, reference, y, theme }: {
           color={colors.icon ?? theme.colors.foregroundMuted}
           size={look.icon}
         />
-      )}
+      ))}
       <Text
         numberOfLines={1}
         style={{
