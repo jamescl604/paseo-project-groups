@@ -593,3 +593,98 @@ test("line width and color reach both the project rail and the relation tree", a
       s.borderLeftWidth === width && s.borderBottomWidth === width));
   }
 });
+
+for (const byRelation of [false, true]) {
+  test("sidebar search filters titles, branches, labels, projects and hosts, relation=" + byRelation, (t) => {
+    const { renderer } = mountFixture(t, {}, { byRelation });
+    const search = (text) => act(() => renderer.root.findByProps({ accessibilityLabel: "Search sidebar" }).props.onChangeText(text));
+    for (const term of ["urgent", "feat/zeta", "ZETA TASK"]) {
+      search(term);
+      assert.deepEqual(workspaceRowTitles(renderer), ["Zeta task"]);
+    }
+    search("Beta");
+    assert.deepEqual(workspaceRowTitles(renderer), ["Beta task"]);
+    search("MacBook");
+    assert.equal(workspaceRowTitles(renderer).length, 4);
+    search("missing");
+    assert.equal(workspaceRowTitles(renderer).length, 0);
+    act(() => renderer.root.findByProps({ accessibilityLabel: "Clear search" }).props.onPress());
+    assert.equal(workspaceRowTitles(renderer).length, 4);
+  });
+}
+
+test("search reveals folded matches, then restores folds without a settings write", (t) => {
+  const harness = makeHarness({ ...parityFixture(), locale: "en", collapsed: ["g:g1"] });
+  const renderer = harness.mount();
+  t.after(() => harness.unmount());
+  const search = (text) => act(() => renderer.root.findByProps({ accessibilityLabel: "Search sidebar" }).props.onChangeText(text));
+  assert.deepEqual(workspaceRowTitles(renderer), []);
+  search("urgent");
+  assert.deepEqual(workspaceRowTitles(renderer), ["Zeta task"]);
+  search("");
+  assert.deepEqual(workspaceRowTitles(renderer), []);
+  assert.deepEqual(harness.savedLayouts, []);
+});
+
+test("host sections keep projects on their own host and respect the configured fallback", (t) => {
+  const data = parityFixture();
+  const other = ref("project", "host-b", "other");
+  data.projects.push({ ref: other, displayName: "Gamma", hostId: "host-b", rootPath: "/gamma" });
+  const harness = makeHarness({ ...data, locale: "en", appearance: { byHost: true, otherName: "Personal", showSearch: false } });
+  const renderer = harness.mount();
+  t.after(() => harness.unmount());
+  const button = (accessibilityLabel) => renderer.root.findByProps({ accessibilityLabel });
+  assert.equal(renderer.root.findAllByProps({ accessibilityLabel: "Search sidebar" }).length, 0);
+  assert.ok(button("MacBook"));
+  assert.ok(button("Collapse Personal"));
+  assert.ok(button("Gamma"));
+  act(() => button("Linux Box").props.onPress());
+  assert.equal(renderer.root.findAllByProps({ accessibilityLabel: "Gamma" }).length, 0);
+  assert.equal(workspaceRowTitles(renderer).length, 4);
+});
+
+test("desktop project and workspace context actions suppress the browser menu", async (t) => {
+  for (const accessibilityLabel of ["Collapse Alpha", "Open Zeta task"]) {
+    const { renderer } = mountFixture(t);
+    const row = renderer.root.findByProps({ accessibilityLabel });
+    let prevented = false;
+    await act(async () => row.props.onContextMenu({ preventDefault() { prevented = true; }, stopPropagation() {} }));
+    assert.equal(prevented, true);
+    assert.ok(renderer.root.findAll((node) => node.props.open === true).length);
+  }
+});
+
+test("group color controls persist independent hex and theme values", (t) => {
+  const load = createLoader();
+  const { DecorateDialog, groupColors, wheelColor } = load("client/decor.tsx");
+  const { decorationSchema } = load("shared/settings.ts");
+  let saved, renderer;
+  act(() => { renderer = create(React.createElement(DecorateDialog, {
+    theme, target: { kind: "groups", name: "Work", key: "g" },
+    initial: { color: null, icon: "lucide:Folder" }, onSave: (value) => { saved = decorationSchema.parse(value); }, onClose() {},
+  })); });
+  t.after(() => act(() => renderer.unmount()));
+  const hex = () => renderer.root.findByProps({ accessibilityLabel: "#RRGGBB" });
+  const done = () => renderer.root.findByProps({ accessibilityLabel: "Done" });
+  act(() => hex().props.onChangeText("bad"));
+  assert.equal(done().props.disabled, true);
+  act(() => hex().props.onChangeText("12ab34"));
+  act(() => renderer.root.findAllByProps({ accessibilityRole: "tab" })[1].props.onPress());
+  act(() => renderer.root.findByProps({ accessibilityRole: "checkbox" }).props.onPress());
+  act(() => done().props.onPress());
+  assert.equal(saved.color, "#12AB34");
+  assert.equal(groupColors(saved, theme).name, theme.colors.accent);
+  assert.equal(groupColors(saved, { colors: { accent: "#FFA000" } }).name, "#FFA000");
+  assert.equal(groupColors(saved, theme).icon, "#12AB34");
+  const wheel = renderer.root.findAllByType("Pressable").find((node) => textOf(node) === "Color wheel");
+  act(() => wheel.props.onPress());
+  act(() => renderer.root.findByProps({ accessibilityLabel: "Color wheel" }).props.onPress({
+    nativeEvent: { locationX: 146, locationY: 76 },
+  }));
+  assert.equal(hex().props.value, "#FF0000");
+  act(() => renderer.root.findByProps({ accessibilityLabel: "60%" }).props.onPress());
+  assert.equal(hex().props.value, "#990000");
+  assert.equal(wheelColor(0, 1, 1), "#FF0000");
+  assert.equal(wheelColor(1 / 3, 1, 1), "#00FF00");
+  assert.equal(wheelColor(0, 0, 1), "#FFFFFF");
+});

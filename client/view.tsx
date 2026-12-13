@@ -10,7 +10,7 @@ import {
   type ProjectRef,
   type WorkspaceRef,
 } from "@getpaseo/plugin/client";
-import { Icon, ScrollView, useToast } from "@getpaseo/plugin/client/ui";
+import { Icon, ScrollView, TextInput, useToast } from "@getpaseo/plugin/client/ui";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Animated, Platform, Pressable, Text, View, type ScrollView as NativeScrollView } from "react-native";
 import { projectIdsRpc, removeProjectRpc, renameProjectRpc } from "../shared/rpc";
@@ -28,6 +28,7 @@ import {
   DecorateDialog,
   DecorationsContext,
   DecorIcon,
+  groupColors,
   EMPTY_DECORATION,
   isEmptyDecoration,
   useDecorations,
@@ -167,6 +168,7 @@ function Ghost({ subject, reference, y, theme }: {
     subject.kind === "group" ? "groups" : "projects",
     subject.kind === "group" ? subject.id : subject.key,
   );
+  const colors = groupColors(decoration, theme);
   return (
     <Animated.View
       style={{
@@ -197,21 +199,21 @@ function Ghost({ subject, reference, y, theme }: {
         <ProjectIcon
           reference={reference}
           icon={decoration.icon}
-          color={decoration.color ?? theme.colors.foregroundMuted}
+          color={colors.icon ?? theme.colors.foregroundMuted}
           size={look.icon}
         />
       ) : (
         <DecorIcon
           icon={decoration.icon}
           fallback={subject.kind === "group" ? "Layers" : "Folder"}
-          color={decoration.color ?? theme.colors.foregroundMuted}
+          color={colors.icon ?? theme.colors.foregroundMuted}
           size={look.icon}
         />
       )}
       <Text
         numberOfLines={1}
         style={{
-          color: decoration.color ?? theme.colors.foreground,
+          color: colors.name ?? theme.colors.foreground,
           fontSize: look.text,
           lineHeight: look.line,
         }}
@@ -384,10 +386,25 @@ function GroupsList(view: PluginSidebarViewProps) {
   const decorationValues = looks ?? EMPTY_DECORATIONS;
   const groups = placement?.groups ?? EMPTY_GROUPS;
   const parents = placement?.parents ?? EMPTY_PARENTS;
-  const collapsedList = layoutValues?.collapsed ?? EMPTY_KEYS;
+  const [query, setQuery] = useState("");
+  const search = look.showSearch ? query.trim().toLowerCase() : "";
+  const [searchFolds, setSearchFolds] = useState<string[]>([]);
+  const collapsedList = search ? searchFolds : layoutValues?.collapsed ?? EMPTY_KEYS;
+  const hosts = useHosts();
+  const matchesText = (...fields: (string | null | undefined)[]) =>
+    fields.some((field) => field?.toLowerCase().includes(search));
+  const matchingProjects = useProjects({
+    where: (item) => !!search && matchesText(item.displayName, item.hostId,
+      hosts.find((host) => host.serverId === item.hostId)?.label),
+  });
+  const projectHits = new Set(matchingProjects.map((item) => item.key));
+  const matchesWorkspace = (item: import("@getpaseo/plugin").PluginWorkspaceSnapshot) =>
+    !search || projectHits.has(item.project.key) ||
+    matchesText(item.name, item.title, item.branch, ...(item.labels ?? []));
   const collapsed = useMemo(() => new Set(collapsedList), [collapsedList]);
 
   const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameHost, setRenameHost] = useState<string | null>(null);
   const renamingRef = useRef<string | null>(null);
   renamingRef.current = renamingId;
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -407,13 +424,13 @@ function GroupsList(view: PluginSidebarViewProps) {
   const projects = useProjects({ orderBy: "displayName" });
   const pinned = useWorkspaces({
     where: (item) =>
-      look.showPinned && !!item.pinnedAt && (look.showBackground || !item.background) && !item.archivingAt,
+      matchesWorkspace(item) && look.showPinned && !!item.pinnedAt && (look.showBackground || !item.background) && !item.archivingAt,
     orderBy: "pinnedAt",
   });
   const [byRelation, setByRelation] = useState(false);
   const hoverStore = useMemo(() => createRelationshipHoverStore(), []);
   const visibleWorkspaces = useWorkspaces({
-    where: (item) => (look.showBackground || !item.background) && !item.archivingAt,
+    where: (item) => matchesWorkspace(item) && (look.showBackground || !item.background) && !item.archivingAt,
     groupBy: (item) => `${isListed(item, look) ? "l" : "p"}:${item.project.key}`,
   });
   const { workspaceProjects, listedProjects } = useMemo(() => {
@@ -471,19 +488,9 @@ function GroupsList(view: PluginSidebarViewProps) {
       keys.map((key) => byKey.get(key)).filter((item): item is ProjectRef => item !== undefined),
     [byKey],
   );
-  /** The keys plus their sub-projects, for the status of a folded section. */
-  const withSubProjects = useCallback(
-    (keys: readonly string[]) => keys.flatMap((key) => [key, ...(layout.children.get(key) ?? [])]),
-    [layout],
-  );
-
-  // With projects from more than one host, Ungrouped is split by host and grouped projects carry a
-  // small host tag. With a single host nothing changes, including the fold key of Ungrouped.
-  const hosts = useHosts();
   const hostIds = useMemo(() => {
     const seen: string[] = [];
-    for (const key of order) {
-      const id = parseProjectKey(key)?.hostId;
+    for (const { hostId: id } of projects) {
       if (id && !seen.includes(id)) seen.push(id);
     }
     // The app's host order keeps the sections steady while hosts connect.
@@ -492,33 +499,24 @@ function GroupsList(view: PluginSidebarViewProps) {
       return index < 0 ? hosts.length : index;
     };
     return seen.sort((left, right) => rank(left) - rank(right));
-  }, [hosts, order]);
+  }, [hosts, projects]);
   const multiHost = hostIds.length > 1;
   const hostLabel = useCallback(
     (id: string) => hosts.find((host) => host.serverId === id)?.label || id,
     [hosts],
   );
-  /** The fold key of the Ungrouped section a project shows in. */
   const ungroupedKeyOf = useCallback(
-    (projectKey: string) => {
-      const id = parseProjectKey(projectKey)?.hostId;
-      return multiHost && id ? `${UNGROUPED_KEY}:${id}` : UNGROUPED_KEY;
-    },
-    [multiHost],
+    (key: string) => look.byHost ? `u:${byKey.get(key)?.hostId}` : UNGROUPED_KEY,
+    [byKey, look.byHost],
   );
-  const ungroupedSections = useMemo(() => {
-    const all = [{ hostId: null as string | null, foldKey: UNGROUPED_KEY, keys: layout.ungrouped }];
-    if (!multiHost) return all;
-    const split = hostIds
-      .map((id) => ({
-        hostId: id as string | null,
-        foldKey: `${UNGROUPED_KEY}:${id}`,
-        keys: layout.ungrouped.filter((key) => parseProjectKey(key)?.hostId === id),
-      }))
-      .filter((section) => section.keys.length > 0);
-    // Keep one header as a drop target even when every project is in a group.
-    return split.length ? split : all;
-  }, [hostIds, layout, multiHost]);
+  const sections = useMemo(() => {
+    const ids = look.byHost && hostIds.length ? hostIds : [null];
+    return ids.map((id) => {
+      // A parent on another host stays in storage. Its child appears on its own host.
+      const tree = id ? sidebarLayout(groups, parents, order.filter((key) => byKey.get(key)?.hostId === id)) : layout;
+      return { id, tree, foldKey: id ? `u:${id}` : UNGROUPED_KEY };
+    });
+  }, [byKey, groups, hostIds, layout, look.byHost, order, parents]);
 
   /**
    * `quiet` is for the automatic cleanup of removed parents. Another device may run the same
@@ -600,11 +598,15 @@ function GroupsList(view: PluginSidebarViewProps) {
 
   const toggle = useCallback(
     (key: string) => {
+      if (search) {
+        setSearchFolds((keys) => keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key]);
+        return;
+      }
       void saveLayout(({ collapsed }) => ({
         collapsed: collapsed.includes(key) ? collapsed.filter((item) => item !== key) : [...collapsed, key],
       }));
     },
-    [saveLayout],
+    [saveLayout, search],
   );
   const tabFoldKeys = useMemo(
     () => [...relationships.tabRows.keys()].map((key) => `w:${key}`),
@@ -614,23 +616,23 @@ function GroupsList(view: PluginSidebarViewProps) {
   const foldKeys = useMemo(
     () => [
       ...groups.map((group) => `g:${group.id}`),
-      ...ungroupedSections.map((section) => section.foldKey),
+      ...sections.flatMap(({ id, foldKey }) => id ? [foldKey, `h:${id}`] : [foldKey]),
       ...order.map((key) => `p:${key}`),
       ...tabFoldKeys,
     ],
-    [groups, order, tabFoldKeys, ungroupedSections],
+    [groups, order, tabFoldKeys, sections],
   );
   /** Rows that currently have a chevron and can be folded. */
   const foldableKeys = useMemo(
     () => [
       ...groups.map((group) => `g:${group.id}`),
-      ...ungroupedSections.map((section) => section.foldKey),
+      ...sections.flatMap(({ id, foldKey }) => id ? [foldKey, `h:${id}`] : [foldKey]),
       ...order
         .filter((key) => hasListedRows(listedProjects.has(key) ? 1 : 0, layout.children.get(key)?.length ?? 0))
         .map((key) => `p:${key}`),
       ...tabFoldKeys,
     ],
-    [groups, layout.children, listedProjects, order, tabFoldKeys, ungroupedSections],
+    [groups, layout.children, listedProjects, order, tabFoldKeys, sections],
   );
   const allFolded = foldableKeys.every((key) => collapsed.has(key));
   const toggleGroup = useCallback((id: string) => toggle(`g:${id}`), [toggle]);
@@ -639,21 +641,23 @@ function GroupsList(view: PluginSidebarViewProps) {
   /** Unfolds sections so a project the user just moved is visible where it landed. */
   const reveal = useCallback(
     (keys: readonly string[]) => {
+      if (search) return setSearchFolds((current) => current.filter((key) => !keys.includes(key)));
       void saveLayout(({ collapsed }) => {
         const next = collapsed.filter((item) => !keys.includes(item));
         return next.length < collapsed.length ? { collapsed: next } : null;
       });
     },
-    [saveLayout],
+    [saveLayout, search],
   );
   const foldAll = useCallback(() => {
+    if (search) return setSearchFolds(allFolded ? [] : [...foldableKeys]);
     if (allFolded) reveal(foldKeys);
     else void saveLayout(({ collapsed }) =>
       foldableKeys.every((key) => collapsed.includes(key))
         ? null
         : { collapsed: foldAllKeys(collapsed, foldableKeys) },
     );
-  }, [allFolded, foldKeys, foldableKeys, reveal, saveLayout]);
+  }, [search, allFolded, foldKeys, foldableKeys, reveal, saveLayout]);
 
   const onDrop = useCallback(
     (subject: DragSubject, target: DropTarget) => {
@@ -689,11 +693,14 @@ function GroupsList(view: PluginSidebarViewProps) {
       if (pinnedKeys.has(workspace)) return true;
       const project = workspaceProjects.get(workspace);
       if (!project || collapsed.has(`p:${project}`)) return false;
+      const hostId = byKey.get(project)?.hostId;
+      if (look.byHost && collapsed.has(`h:${hostId}`)) return false;
+      const tree = sections.find((section) => section.id === hostId)?.tree ?? layout;
       const containingProject = parents[project];
       const nestedUnder =
-        containingProject && layout.children.get(containingProject)?.includes(project) ? containingProject : undefined;
+        containingProject && tree.children.get(containingProject)?.includes(project) ? containingProject : undefined;
       if (nestedUnder && collapsed.has(`p:${nestedUnder}`)) return false;
-      const section = sectionOf(layout, project);
+      const section = sectionOf(tree, project);
       if (section === undefined) return false;
       const sectionFoldKey = section === null ? ungroupedKeyOf(nestedUnder ?? project) : `g:${section}`;
       return !collapsed.has(sectionFoldKey);
@@ -701,7 +708,7 @@ function GroupsList(view: PluginSidebarViewProps) {
     return railFamilies.some(
       (item) => isAgentVisible(item.parent.key) && item.children.some((child) => isAgentVisible(child.key)),
     );
-  }, [collapsed, layout, parents, pinnedKeys, railFamilies, relationships.workspaces, ungroupedKeyOf, workspaceProjects]);
+  }, [byKey, sections, look.byHost, collapsed, layout, parents, pinnedKeys, railFamilies, relationships.workspaces, ungroupedKeyOf, workspaceProjects]);
   const railLayoutKey = useMemo(() => {
     const ready = groupsState.status === "ready" && layoutState.status === "ready" ? 1 : 0;
     const collapsedPart = [...collapsedList].sort().join(",");
@@ -790,10 +797,13 @@ function GroupsList(view: PluginSidebarViewProps) {
     const project = workspace ? workspaceProjects.get(workspace) : undefined;
     const isPinnedVisible = !!workspace && look.showPinned && pinnedKeys.has(workspace);
     if (!byRelation && project && !isPinnedVisible) {
-      const section = sectionOf(layout, project);
+      const hostId = byKey.get(project)?.hostId;
+      const tree = sections.find((section) => section.id === hostId)?.tree ?? layout;
+      if (look.byHost) folds.push(`h:${hostId}`);
+      const section = sectionOf(tree, project);
       const containingProject = parents[project];
       const nestedUnder =
-        containingProject && layout.children.get(containingProject)?.includes(project) ? containingProject : undefined;
+        containingProject && tree.children.get(containingProject)?.includes(project) ? containingProject : undefined;
       folds.push(`p:${project}`);
       if (nestedUnder) folds.push(`p:${nestedUnder}`);
       if (section !== undefined) folds.push(section === null ? ungroupedKeyOf(nestedUnder ?? project) : `g:${section}`);
@@ -804,7 +814,7 @@ function GroupsList(view: PluginSidebarViewProps) {
     revealAgent(agent.key, { focus: true, wasCollapsed });
     openAgent(agent);
   }, [
-    byRelation,
+    byRelation, byKey, sections, look.byHost,
     openAgent,
     collapsed,
     layout,
@@ -851,12 +861,15 @@ function GroupsList(view: PluginSidebarViewProps) {
   const createGroup = useCallback(() => {
     // Allocate the ID once so the draft and a rebased write refer to the same group.
     const { id } = addGroup([], "");
+    setQuery("");
+    setRenameHost(look.byHost ? hostIds[0] ?? null : null);
+    if (look.byHost && hostIds.length) reveal([`h:${hostIds[0]}`]);
     setRenamingId(id);
     void saveGroups((current) => [
       { id, name: nextGroupName(current, (number) => t("group.defaultName", { number })), projects: [] },
       ...current,
     ]);
-  }, [saveGroups, t]);
+  }, [hostIds, look.byHost, reveal, saveGroups, t]);
 
   const rename = useCallback(
     (id: string, name: string) => {
@@ -1096,11 +1109,12 @@ function GroupsList(view: PluginSidebarViewProps) {
       activeAgentKey,
       hoverStore,
       open: openAgent,
+      workspaceMenu: openWorkspaceMenu,
       register,
       refresh,
       refreshSync,
     }),
-    [activeAgentKey, hoverStore, openAgent, refresh, refreshSync, register, relationships, view],
+    [activeAgentKey, hoverStore, openAgent, openWorkspaceMenu, refresh, refreshSync, register, relationships, view],
   );
   const renderWorkspace = useCallback(
     (reference: WorkspaceRef, indent: number, rowIndex?: number, showProject = false) => (
@@ -1165,34 +1179,104 @@ function GroupsList(view: PluginSidebarViewProps) {
         ? drag.subject.id
         : null;
 
-  const projectBlock = (reference: ProjectRef, groupId: string | null, nested = false): ReactNode => {
-    const children = nested
-      ? []
-      : refsOf(layout.children.get(reference.key) ?? []);
+  const hits = search ? new Set([...projectHits, ...workspaceProjects.values()]) : projectHits;
+  const trees = byRelation ? null : sections.map(({ id, tree, foldKey }) => {
+    const withSubProjects = (keys: readonly string[]) =>
+      keys.flatMap((key) => [key, ...(tree.children.get(key) ?? [])]);
+    const visible = (key: string) => !search || hits.has(key) ||
+      tree.children.get(key)?.some((child) => hits.has(child));
+    const keys = tree.ungrouped.filter(visible);
+    const membersOf = (groupId: string) => refsOf((tree.groups.get(groupId) ?? []).filter(visible));
+    const visibleGroups = groups.filter((group) =>
+      membersOf(group.id).length || (!search && (!id || (!group.projects.length && id === hostIds[0]))));
+    if (search && !visibleGroups.length && !keys.length) return null;
+    const hostKey = `h:${id}`;
+    const projectBlock = (reference: ProjectRef, groupId: string | null, nested = false): ReactNode => {
+      const children = nested
+        ? []
+        : refsOf((tree.children.get(reference.key) ?? []).filter(visible));
+      return (
+        <ProjectBlock
+          key={reference.key}
+          reference={reference}
+          groupId={groupId}
+          nested={nested}
+          subProjects={children.map((child) => child.key)}
+          collapsed={collapsed.has(`p:${reference.key}`)}
+          dragging={draggingKey === reference.key}
+          matches={search ? workspaceProjects : undefined}
+          pinnedCount={pinnedCountByProject.get(reference.key) ?? 0}
+          view={view}
+          onToggle={toggleProject}
+          onMenu={openProjectMenu}
+          renameFrom={renamingProject?.key === reference.key ? renamingProject.name : null}
+          onRename={renameProject}
+          onCancelRename={cancelProjectRename}
+          renderWorkspace={renderWorkspace}
+          hostLabel={multiHost && look.showHostTags && !id ? hostLabel(reference.hostId) : null}
+        >
+          {children.map((child) => projectBlock(child, groupId, true))}
+        </ProjectBlock>
+      );
+    };
+
     return (
-      <ProjectBlock
-        key={reference.key}
-        reference={reference}
-        groupId={groupId}
-        nested={nested}
-        subProjects={children.map((child) => child.key)}
-        collapsed={collapsed.has(`p:${reference.key}`)}
-        dragging={draggingKey === reference.key}
-        pinnedCount={pinnedCountByProject.get(reference.key) ?? 0}
-        view={view}
-        onToggle={toggleProject}
-        onMenu={openProjectMenu}
-        renameFrom={renamingProject?.key === reference.key ? renamingProject.name : null}
-        onRename={renameProject}
-        onCancelRename={cancelProjectRename}
-        renderWorkspace={renderWorkspace}
-        // Inside a host's own Ungrouped section the header already names the host.
-        hostLabel={multiHost && look.showHostTags && groupId !== null ? hostLabel(reference.hostId) : null}
-      >
-        {children.map((child) => projectBlock(child, groupId, true))}
-      </ProjectBlock>
+      <View key={hostKey}>
+        {id && <Pressable accessibilityRole="button" accessibilityLabel={hostLabel(id)}
+          accessibilityState={{ expanded: !collapsed.has(hostKey) }}
+          onPress={() => toggle(hostKey)} style={styles.header}>
+          <Icon name={collapsed.has(hostKey) ? "ChevronRight" : "ChevronDown"} size={look.icon} color={view.theme.colors.accent} />
+          <Text numberOfLines={1} style={[styles.groupName, { color: view.theme.colors.accent }]}>{hostLabel(id)}</Text>
+        </Pressable>}
+        {(!id || !collapsed.has(hostKey)) && <View style={{ paddingLeft: id ? 10 : 0 }}>
+          {!search && !id && groups.length === 0 ? (
+            <View style={{ paddingHorizontal: 12, paddingTop: 10 }}>
+              <Text style={styles.detail}>{t("sidebar.emptyHint")}</Text>
+            </View>
+          ) : null}
+
+          {visibleGroups.map((group, index) => {
+            const members = membersOf(group.id);
+            const folded = collapsed.has(`g:${group.id}`);
+            return (
+              <Fragment key={group.id}>
+                {index > 0 || pinned.length ? <View style={{ height: look.groupGap }} /> : null}
+                <GroupHeader
+                  slotPrefix={id ? hostKey : ""}
+                  group={group}
+                  statusKeys={withSubProjects(members.map((reference) => reference.key))}
+                  count={members.length}
+                  collapsed={folded}
+                  renaming={renamingId === group.id && renameHost === id}
+                  dragging={draggingKey === group.id}
+                  view={view}
+                  onToggle={toggleGroup}
+                  onStartRename={(key) => { setRenameHost(id); setRenamingId(key); }}
+                  onRename={rename}
+                  onCancelRename={cancelRename}
+                  onDelete={requestDelete}
+                />
+                {folded ? null : members.length ? (
+                  members.map((reference) => projectBlock(reference, group.id))
+                ) : (
+                  <EmptyGroupRow groupId={group.id} view={view} />
+                )}
+              </Fragment>
+            );
+          })}
+
+          {keys.length || (!search && !id) ? (
+            <View style={{ marginTop: visibleGroups.length || pinned.length ? look.groupGap : 0 }}>
+              <UngroupedHeader projects={withSubProjects(keys)} count={keys.length}
+                collapsed={collapsed.has(foldKey)} view={view} onToggle={() => toggle(foldKey)}
+                hostId={id} hostLabel={null} />
+              {!collapsed.has(foldKey) && refsOf(keys).map((reference) => projectBlock(reference, null))}
+            </View>
+          ) : null}
+        </View>}
+      </View>
     );
-  };
+  });
 
   return (
     <DecorationsContext.Provider value={decorations}>
@@ -1206,6 +1290,19 @@ function GroupsList(view: PluginSidebarViewProps) {
             setByRelation={switchMode}
             onCreateGroup={() => { switchMode(false); createGroup(); }}
           />
+          {look.showSearch && <View style={{ flexDirection: "row", alignItems: "center", margin: 8,
+            paddingHorizontal: 8, borderRadius: 8, backgroundColor: view.theme.colors.surface2 }}>
+            <Icon name="Search" size={14} color={view.theme.colors.foregroundMuted} />
+            <TextInput accessibilityLabel={t("sidebar.search")} placeholder={t("sidebar.search")}
+              placeholderTextColor={view.theme.colors.foregroundMuted} autoCapitalize="none" autoCorrect={false}
+              style={{ flex: 1, padding: 7, color: view.theme.colors.foreground, fontSize: look.text }}
+              value={query} onChangeText={(text) => { setQuery(text); setSearchFolds([]); }} />
+            {!!query && <Pressable accessibilityLabel={t("sidebar.clearSearch")} accessibilityRole="button"
+              hitSlop={6} onPress={() => setQuery("")}>
+              <Icon name="X" size={15} color={view.theme.colors.foregroundMuted} />
+            </Pressable>}
+          </View>}
+          {!!search && (byRelation ? !relationships.agents.size : !hits.size) && <Text style={styles.detail}>{t("sidebar.noResults")}</Text>}
           <View
             ref={viewportRef}
             {...drag.surfaceHandlers}
@@ -1250,61 +1347,7 @@ function GroupsList(view: PluginSidebarViewProps) {
                     </View>
                   ) : null}
 
-                  {groups.length === 0 ? (
-                    <View style={{ paddingHorizontal: 12, paddingTop: 10 }}>
-                      <Text style={styles.detail}>{t("sidebar.emptyHint")}</Text>
-                    </View>
-                  ) : null}
-
-                  {groups.map((group, index) => {
-                    const members = refsOf(layout.groups.get(group.id) ?? []);
-                    const folded = collapsed.has(`g:${group.id}`);
-                    return (
-                      <Fragment key={group.id}>
-                        {index > 0 || pinned.length ? <View style={{ height: look.groupGap }} /> : null}
-                        <GroupHeader
-                          group={group}
-                          statusKeys={withSubProjects(members.map((reference) => reference.key))}
-                          count={members.length}
-                          collapsed={folded}
-                          renaming={renamingId === group.id}
-                          dragging={draggingKey === group.id}
-                          view={view}
-                          onToggle={toggleGroup}
-                          onStartRename={setRenamingId}
-                          onRename={rename}
-                          onCancelRename={cancelRename}
-                          onDelete={requestDelete}
-                        />
-                        {folded ? null : members.length ? (
-                          members.map((reference) => projectBlock(reference, group.id))
-                        ) : (
-                          <EmptyGroupRow groupId={group.id} view={view} />
-                        )}
-                      </Fragment>
-                    );
-                  })}
-
-                  {ungroupedSections.map((section, index) => (
-                    <Fragment key={section.foldKey}>
-                      {index > 0 || groups.length || pinned.length ? (
-                        <View style={{ height: look.groupGap }} />
-                      ) : null}
-                      <UngroupedHeader
-                        projects={withSubProjects(section.keys)}
-                        count={section.keys.length}
-                        collapsed={collapsed.has(section.foldKey)}
-                        view={view}
-                        onToggle={() => toggle(section.foldKey)}
-                        hostId={section.hostId}
-                        hostLabel={section.hostId ? hostLabel(section.hostId) : null}
-                      />
-                      {collapsed.has(section.foldKey)
-                        ? null
-                        : refsOf(section.keys).map((reference) => projectBlock(reference, null))}
-                    </Fragment>
-                  ))}
-
+                  {trees}
                 </>}
                 <LiveRelationshipRail
                   rails={rails}

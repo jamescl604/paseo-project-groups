@@ -1,6 +1,7 @@
 import { useSettings, type PluginSurfaceProps } from "@getpaseo/plugin/client";
 import {
   Icon,
+  TextInput,
   SettingsAction,
   SettingsCard,
   SettingsSection,
@@ -543,6 +544,18 @@ export function AppearanceSettings({ theme, layout }: PluginSurfaceProps) {
                     value={values.showProjectIcons}
                     onValueChange={(showProjectIcons) => update({ showProjectIcons })}
                   />
+                  <SettingsSwitch label={t("sidebar.showSearch")} value={values.showSearch}
+                    onValueChange={(showSearch) => update({ showSearch })} />
+                  <SettingsSwitch label={t("sidebar.byHost")} value={values.byHost}
+                    onValueChange={(byHost) => update({ byHost })} />
+                  <View style={{ padding: 12, gap: 6 }}>
+                    <Text style={{ color: theme.colors.foreground }}>{t("sidebar.otherName")}</Text>
+                    <TextInput accessibilityLabel={t("sidebar.otherName")} placeholder="Other"
+                      value={values.otherName} maxLength={60}
+                      onChangeText={(otherName) => update({ otherName })}
+                      style={{ color: theme.colors.foreground, padding: 8, borderRadius: 6,
+                        borderWidth: 1, borderColor: theme.colors.border }} />
+                  </View>
                   <SettingsSwitch
                     label={t("settings.hostTags")}
                     hint={t("settings.hostTagsHint")}

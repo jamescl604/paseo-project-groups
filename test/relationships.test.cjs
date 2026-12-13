@@ -2453,7 +2453,7 @@ test("web reordering workspaces inside the same project with unchanged total hei
   assert.equal(Math.round(childDotTop() - initialChildTop), -40, "child rail dot shifted -40px synchronously");
 });
 
-test("jumpToAgent skips unfolding collapsed group when target is pinned, and unfolds parent host Ungrouped for cross-host sub-projects", async (t) => {
+test("jumpToAgent skips unfolding collapsed group when target is pinned, and unfolds the shared default group for cross-host sub-projects", async (t) => {
   const data = sampleCrossProjectData();
 
   // 1) Pinned target in collapsed group/project: jumpToAgent must NOT unfold collapsed sections.
@@ -2484,8 +2484,7 @@ test("jumpToAgent skips unfolding collapsed group when target is pinned, and unf
   assert.equal(pinnedHarness.savedLayouts.length, 0, "jumping to a pinned workspace must not unfold its collapsed group/project");
 
   // 2) Cross-host nested sub-project in Ungrouped: pSub (host-b) nested under pParent (host-a).
-  // Real Paseo project ref keys are JSON tuples `["hostId","projectId"]` so `parseProjectKey` splits
-  // Ungrouped by host (`ungrouped:host-a` vs `ungrouped:host-b`); jumpToAgent must unfold `ungrouped:host-a`.
+  // The shared default group opens without disturbing the two host-specific folds.
   const projectRef = (hostId, id) => ({ kind: "project", hostId, id, key: JSON.stringify([hostId, id]) });
   const pHostA = projectRef("host-a", "proj-parent-a");
   const pSubHostB = projectRef("host-b", "proj-sub-b");
@@ -2523,7 +2522,7 @@ test("jumpToAgent skips unfolding collapsed group when target is pinned, and unf
     ],
     groups: [{ id: "g1", name: "Open", projects: [pTrigger.key] }],
     parents: { [pSubHostB.key]: pHostA.key },
-    collapsed: ["u:host-a", "u:host-b", `p:${pHostA.key}`, `p:${pSubHostB.key}`],
+    collapsed: ["u", "u:host-a", "u:host-b", `p:${pHostA.key}`, `p:${pSubHostB.key}`],
     activeAgent: aTrigger,
     activeWorkspace: wTrigger,
   });
@@ -2538,8 +2537,8 @@ test("jumpToAgent skips unfolding collapsed group when target is pinned, and unf
   assert.equal(crossHostHarness.savedLayouts.length, 1);
   assert.deepEqual(
     crossHostHarness.savedLayouts[0],
-    ["u:host-b"],
-    "jumpToAgent unfolds parent host's u:host-a section (leaving u:host-b folded) along with parent and sub-project",
+    ["u:host-a", "u:host-b"],
+    "jump unfolds the shared group and both projects, preserving host view folds",
   );
   assert.ok(
     crossHostRenderer.root.findByProps({ accessibilityLabel: "打开Sub WS", accessibilityRole: "button" }),

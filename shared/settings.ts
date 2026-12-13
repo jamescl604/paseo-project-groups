@@ -62,6 +62,9 @@ export const appearanceDocument = defineSettings({
     boldGroupNames: z.boolean().default(true),
     showProjectIcons: z.boolean().default(true),
     /** With several hosts connected, a host name tag after each project in a group. */
+    showSearch: z.boolean().default(true),
+    byHost: z.boolean().default(false),
+    otherName: z.string().max(60).default("Other"),
     showHostTags: z.boolean().default(true),
     showStatusDots: z.boolean().default(true),
     /** What a running workspace shows, in its row and on a folded row's icon. */
@@ -110,6 +113,9 @@ export const decorationSchema = z.object({
     .regex(/^#[0-9a-fA-F]{6}$/)
     .nullable()
     .default(null),
+  // Keep the legacy color field hex-only for older clients.
+  matchAccent: z.boolean().optional(),
+  nameColor: z.union([z.literal("accent"), z.string().regex(/^#[0-9a-f]{6}$/i)]).optional(),
   /** `lucide:<IconName>` or `emoji:<text>`. Projects and groups only. */
   icon: z.string().max(64).nullable().default(null),
 });

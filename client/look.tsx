@@ -23,6 +23,9 @@ export interface Look {
   emptyIndent: number;
   boldGroupNames: boolean;
   showProjectIcons: boolean;
+  showSearch: boolean;
+  byHost: boolean;
+  otherName: string;
   showHostTags: boolean;
   showStatusDots: boolean;
   runningIndicator: RunningIndicator;
@@ -71,6 +74,9 @@ export function lookFrom(values: AppearanceValues): Look {
     emptyIndent: indent.project + 12,
     boldGroupNames: values.boldGroupNames,
     showProjectIcons: values.showProjectIcons,
+    showSearch: values.showSearch,
+    byHost: values.byHost,
+    otherName: values.otherName.trim() || "Other",
     showHostTags: values.showHostTags,
     showStatusDots: values.showStatusDots,
     runningIndicator: values.runningIndicator,
@@ -79,7 +85,7 @@ export function lookFrom(values: AppearanceValues): Look {
     trailing: values.rowTrailing ?? (values.showDiffStats ? "diff" : "none"),
     showBranch: values.showBranch,
     showLabels: values.showLabels,
-    showPinned: values.showPinned,
+    showPinned: values.showPinned && !values.byHost,
     showRelations: values.showRelations,
     relationWidth: values.relationWidth,
     relationColor: values.relationColor,

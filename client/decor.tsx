@@ -46,7 +46,7 @@ const ICON_GRID_HEIGHT = 5 * 36 + 4 * 4;
 export const EMPTY_DECORATION: Decoration = { color: null, icon: null };
 
 export function isEmptyDecoration(decoration: Decoration): boolean {
-  return decoration.color === null && decoration.icon === null;
+  return !decoration.matchAccent && !decoration.nameColor && decoration.color === null && decoration.icon === null;
 }
 
 /** Draws a stored icon (`lucide:` or `emoji:`), else the fallback Lucide icon, else nothing. */
@@ -181,6 +181,66 @@ function IconCell({
   );
 }
 
+export function groupColors(item: Decoration, theme: Theme) {
+  const icon = item.matchAccent ? theme.colors.accent : item.color;
+  const name = item.nameColor === "accent" ? theme.colors.accent : item.nameColor ?? icon;
+  return { icon, name };
+}
+
+// HSV around the circle, saturation from center to edge.
+export function wheelColor(hue: number, saturation: number, brightness: number) {
+  const channel = (offset: number) => {
+    const k = (offset + hue * 6) % 6;
+    const value = brightness * (1 - saturation * Math.max(0, Math.min(k, 4 - k, 1)));
+    return Math.round(value * 255).toString(16).padStart(2, "0").toUpperCase();
+  };
+  return "#" + channel(5) + channel(3) + channel(1);
+}
+
+function ColorWheel({ theme, choose }: { theme: Theme; choose: (color: string) => void }) {
+  const t = useT();
+  const [value, setValue] = useState(1);
+  const [point, setPoint] = useState([0, 1]);
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+      <Pressable accessibilityLabel={t("sidebar.wheel")} style={{ width: 152, height: 152 }}
+        onPress={({ nativeEvent: { locationX, locationY } }) => {
+          const x = locationX - 76;
+          const y = locationY - 76;
+          const hue = (Math.atan2(y, x) / (2 * Math.PI) + 1) % 1;
+          const saturation = Math.min(1, Math.hypot(x, y) / 70);
+          setPoint([hue, saturation]);
+          choose(wheelColor(hue, saturation, value));
+        }}>
+        <View pointerEvents="none">
+          {Array.from({ length: 8 }, (_, ring) => {
+            const count = Math.max(1, ring * 7);
+            return Array.from({ length: count }, (_, i) => {
+              const angle = i / count * 2 * Math.PI;
+              return <View key={ring + "-" + i} style={{ position: "absolute",
+                left: 69 + Math.cos(angle) * ring * 10, top: 69 + Math.sin(angle) * ring * 10,
+                width: 14, height: 14, borderRadius: 7, backgroundColor: wheelColor(i / count, ring / 7, value) }} />;
+            });
+          })}
+          <View style={{ position: "absolute", width: 12, height: 12, borderWidth: 2, borderColor: "white",
+            borderRadius: 6, left: 70 + Math.cos(point[0] * Math.PI * 2) * point[1] * 70,
+            top: 70 + Math.sin(point[0] * Math.PI * 2) * point[1] * 70 }} />
+        </View>
+      </Pressable>
+      <View style={{ gap: 2 }}>
+        <SectionTitle title={t("sidebar.brightness")} theme={theme} />
+        {[1, .8, .6, .4, .2, 0].map((level) => (
+          <Pressable key={level} accessibilityRole="button" accessibilityLabel={level * 100 + "%"}
+            onPress={() => { setValue(level); choose(wheelColor(point[0], point[1], level)); }}
+            style={{ height: 20, width: 64, borderRadius: 4, borderWidth: 1,
+              borderColor: value === level ? theme.colors.foreground : theme.colors.border,
+              backgroundColor: wheelColor(point[0], point[1], level) }} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
 function SectionTitle({ title, theme }: { title: string; theme: Theme }) {
   return <Text style={{ color: theme.colors.foregroundMuted, fontSize: 12 }}>{title}</Text>;
 }
@@ -218,7 +278,20 @@ export function DecorateDialog({
   const [query, setQuery] = useState("");
   const withIcon = target.kind !== "workspaces";
   const fallback = target.kind === "projects" ? "Folder" : null;
-  const iconColor = draft.color ?? theme.colors.foregroundMuted;
+  const colors = groupColors(draft, theme);
+  const iconColor = colors.icon ?? theme.colors.foregroundMuted;
+  const group = target.kind === "groups";
+  const [nameMode, setNameMode] = useState(false);
+  const [wheel, setWheel] = useState(false);
+  const [typed, setTyped] = useState<string | null>(null);
+  const selected = nameMode ? draft.nameColor ?? null : draft.matchAccent ? "accent" : draft.color;
+  const invalid = typed !== null && !/^#?[0-9a-f]{6}$/i.test(typed);
+  const choose = (color: string | null) => {
+    setTyped(null);
+    setDraft((current) => nameMode
+      ? { ...current, nameColor: color ?? undefined }
+      : { ...current, color: color === "accent" ? null : color, matchAccent: color === "accent" || undefined });
+  };
   // Keep an icon picked from search in view when the dialog opens again.
   const picked = initial.icon?.startsWith("lucide:") ? initial.icon.slice("lucide:".length) : null;
   const listed = picked && !ICONS.includes(picked) ? [picked, ...ICONS] : ICONS;
@@ -256,33 +329,70 @@ export function DecorateDialog({
           {withIcon ? <DecorIcon icon={draft.icon} fallback={fallback} color={iconColor} size={16} /> : null}
           <Text
             numberOfLines={1}
-            style={{ flex: 1, fontSize: 14, color: draft.color ?? theme.colors.foreground }}
+            style={{ flex: 1, fontSize: 14, color: colors.name ?? theme.colors.foreground }}
           >
             {target.name}
           </Text>
         </View>
 
         <View style={{ gap: 8 }}>
-          <SectionTitle title={t("decorate.color")} theme={theme} />
+          {group ? (
+            <View style={{ flexDirection: "row", gap: 6 }}>
+              {[false, true].map((mode) => (
+                <Pressable key={String(mode)} accessibilityRole="tab" accessibilityState={{ selected: nameMode === mode }}
+                  onPress={() => { setNameMode(mode); setTyped(null); }}
+                  style={{ padding: 7, borderRadius: 6, backgroundColor: mode === nameMode ? theme.colors.surface2 : undefined }}>
+                  <Text style={{ color: theme.colors.foreground }}>{t(mode ? "sidebar.nameTint" : "sidebar.iconTint")}</Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : <SectionTitle title={t("decorate.color")} theme={theme} />}
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
             <Swatch
               color={null}
-              label={t("decorate.defaultColor")}
-              selected={draft.color === null}
+              label={t(nameMode ? "sidebar.linked" : "decorate.defaultColor")}
+              selected={selected === null}
               theme={theme}
-              onPress={() => setDraft((current) => ({ ...current, color: null }))}
+              onPress={() => choose(null)}
             />
             {PALETTE.map((item) => (
               <Swatch
                 key={item.color}
                 color={item.color}
                 label={t(`decorate.colors.${item.name}`)}
-                selected={draft.color === item.color}
+                selected={selected === item.color}
                 theme={theme}
-                onPress={() => setDraft((current) => ({ ...current, color: item.color }))}
+                onPress={() => choose(item.color)}
               />
             ))}
           </View>
+          {group && <>
+            <View style={{ flexDirection: "row", gap: 12, flexWrap: "wrap" }}>
+              <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: selected === "accent" }}
+                onPress={() => choose("accent")}>
+                <Text style={{ color: theme.colors.accent }}>{selected === "accent" ? "✓ " : "● "}{t("sidebar.matchTheme")}</Text>
+              </Pressable>
+              {nameMode && <Pressable onPress={() => choose(null)}>
+                <Text style={{ color: theme.colors.foreground }}>{!selected ? "✓ " : ""}{t("sidebar.linked")}</Text>
+              </Pressable>}
+            </View>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <TextInput accessibilityLabel="#RRGGBB" placeholder="#RRGGBB" autoCorrect={false}
+                value={typed ?? (selected === "accent" ? "" : selected ?? "")}
+                onChangeText={(text) => {
+                  if (/^#?[0-9a-f]{6}$/i.test(text)) choose("#" + text.replace("#", "").toUpperCase());
+                  else if (!text) choose(null);
+                  else setTyped(text);
+                }}
+                style={{ flex: 1, padding: 8, borderRadius: 6, borderWidth: 1, color: theme.colors.foreground,
+                  borderColor: invalid ? theme.colors.statusDanger : theme.colors.border }} />
+              <Pressable accessibilityRole="button" onPress={() => setWheel(!wheel)}>
+                <Text style={{ color: theme.colors.foreground }}>{t("sidebar.wheel")}</Text>
+              </Pressable>
+            </View>
+            {invalid && <Text style={{ color: theme.colors.statusDanger }}>{t("sidebar.invalidHex")}</Text>}
+            {wheel && <ColorWheel key={String(nameMode)} theme={theme} choose={choose} />}
+          </>}
         </View>
 
         {withIcon ? (
@@ -371,6 +481,7 @@ export function DecorateDialog({
             accessibilityLabel={t("decorate.reset")}
             onPress={() => {
               clearEmojiField();
+              setTyped(null);
               setDraft({ color: null, icon: null });
             }}
             style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 6, marginRight: "auto" }}
@@ -393,6 +504,7 @@ export function DecorateDialog({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("common.done")}
+            disabled={invalid}
             onPress={() => onSave(draft)}
             style={{
               paddingHorizontal: 12,

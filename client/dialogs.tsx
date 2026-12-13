@@ -12,6 +12,7 @@ import { Icon, Modal, TextInput, copyText, useToast } from "@getpaseo/plugin/cli
 import { useRef, useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useT } from "./i18n";
+import { useLook } from "./look";
 import { labelColors, labelKey, useLabelCatalog } from "./labels";
 import { groupOfProject, type Parents } from "./model";
 import { markWorkspaceRpc } from "../shared/rpc";
@@ -263,6 +264,7 @@ export function ProjectMenuDialog({
   const toast = useToast();
   const project = useProject(reference, (item) => ({ name: item.displayName, path: item.rootPath }));
   const name = project?.name ?? reference.id;
+  const destination = useLook().otherName;
   // A sub-project is in no group, but it is not in Ungrouped either.
   const current = reference.key in parents ? undefined : groupOfProject(groups, reference.key);
   const copyPath = () => {
@@ -288,7 +290,7 @@ export function ProjectMenuDialog({
             />
           ))}
           <MenuRow
-            label={t("sidebar.ungrouped")}
+            label={destination}
             icon="CircleDashed"
             checked={current === null}
             theme={theme}
@@ -761,10 +763,11 @@ export function DeleteGroupDialog({
   onClose: () => void;
 }) {
   const t = useT();
+  const destination = useLook().otherName;
   return (
     <Modal title={t("group.deleteTitle", { name: group.name })} open onOpenChange={closeOnDismiss(onClose)}>
       <Modal.Content>
-        <Body theme={theme}>{t("group.deleteBody", { count: group.projects.length })}</Body>
+        <Body theme={theme}>{t("group.deleteBody", { destination, count: group.projects.length })}</Body>
         <Buttons>
           <DialogButton label={t("common.cancel")} theme={theme} onPress={onClose} />
           <DialogButton label={t("group.deleteConfirm")} theme={theme} kind="danger" onPress={onConfirm} />

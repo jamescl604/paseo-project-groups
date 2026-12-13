@@ -11,14 +11,14 @@ import { Icon, TextInput } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useDrag, useDragHandle, useDragSlot } from "./drag";
-import { DecorIcon, useDecorations } from "./decor";
+import { DecorIcon, groupColors, useDecorations } from "./decor";
 import { useT } from "./i18n";
 import { useLook, type Look } from "./look";
 import { LabelChip, labelKey, useLabelCatalog } from "./labels";
 import { compactTimeAgo, compareWorkspaceTimes, mostUrgent } from "./model";
 import { ProjectIcon } from "./project-icon";
 import { isPet, RunningSpinner } from "./running-spinner";
-import { sidebarNavProps } from "./web";
+import { contextActions, sidebarNavProps } from "./web";
 import type { ProjectGroup } from "../shared/settings";
 
 type Theme = PluginSidebarViewProps["theme"];
@@ -240,6 +240,7 @@ function NameField({
 }
 
 export function GroupHeader({
+  slotPrefix = "",
   group,
   statusKeys,
   count,
@@ -253,6 +254,7 @@ export function GroupHeader({
   onCancelRename,
   onDelete,
 }: {
+  slotPrefix?: string;
   group: ProjectGroup;
   /** Ref keys of the group's projects and their sub-projects. */
   statusKeys: readonly string[];
@@ -270,12 +272,13 @@ export function GroupHeader({
   const look = useLook();
   const styles = useRowStyles(view.theme);
   const controller = useDrag();
-  const slotRef = useDragSlot(`g:${group.id}`, { kind: "group", groupId: group.id });
+  const slotRef = useDragSlot(`${slotPrefix}g:${group.id}`, { kind: "group", groupId: group.id });
   const hover = useHover(view.layout);
   const muted = view.theme.colors.foregroundMuted;
   const t = useT();
   const decorations = useDecorations();
   const decoration = decorations.get("groups", group.id);
+  const colors = groupColors(decoration, view.theme);
   const decorate = useCallback(() => {
     if (controller.recentlyDropped()) return;
     decorations.open({ kind: "groups", key: group.id, name: group.name });
@@ -335,7 +338,7 @@ export function GroupHeader({
               <DecorIcon
                 icon={decoration.icon}
                 fallback={null}
-                color={decoration.color ?? muted}
+                color={colors.icon ?? muted}
                 size={look.icon}
               />
             </Pressable>
@@ -344,7 +347,7 @@ export function GroupHeader({
         <Text
           selectable={false}
           numberOfLines={1}
-          style={[styles.groupName, decoration.color ? { color: decoration.color } : null]}
+          style={[styles.groupName, colors.name ? { color: colors.name } : null]}
         >
           {group.name}
         </Text>
@@ -435,7 +438,7 @@ export function UngroupedHeader({
   const styles = useRowStyles(view.theme);
   const t = useT();
   const slotRef = useDragSlot(hostId ? `ungrouped:${hostId}` : "ungrouped", { kind: "ungrouped", hostId });
-  const title = hostLabel ? `${t("sidebar.ungrouped")} · ${hostLabel}` : t("sidebar.ungrouped");
+  const title = hostLabel ? `${look.otherName} · ${hostLabel}` : look.otherName;
   const controller = useDrag();
   const muted = view.theme.colors.foregroundMuted;
   const toggle = useCallback(() => {
@@ -761,6 +764,7 @@ export function WorkspaceRow({
           ? t("workspace.openWithStatus", { name: workspace.title, status: workspace.indicatorLabel })
           : t("workspace.open", { name: workspace.title })
       }
+      {...contextActions(() => onMenu(reference))}
       onPress={relation?.open ?? open}
       onHoverIn={() => { hover.onHoverIn(); relation?.onHover(true); }}
       onHoverOut={() => { hover.onHoverOut(); relation?.onHover(false); }}
@@ -922,6 +926,7 @@ export function ProjectBlock({
   subProjects,
   collapsed,
   dragging,
+  matches,
   pinnedCount = 0,
   view,
   onToggle,
@@ -942,6 +947,7 @@ export function ProjectBlock({
   collapsed: boolean;
   dragging: boolean;
   /** Number of this project's workspaces currently shown in the Pinned section. */
+  matches?: ReadonlyMap<string, string>;
   pinnedCount?: number;
   view: PluginSidebarViewProps;
   onToggle: (key: string) => void;
@@ -965,7 +971,7 @@ export function ProjectBlock({
   const controller = useDrag();
   const project = useProject(reference, (item) => ({ name: item.displayName }));
   const listed = (item: PluginWorkspaceSnapshot) =>
-    item.project.key === reference.key && isListed(item, look);
+    item.project.key === reference.key && (!matches || matches.has(item.ref.key)) && isListed(item, look);
   const workspaces = useWorkspaces({
     where: listed,
     orderBy: look.workspaceSort === "name" ? "name" : compareWorkspaceTimes(look.workspaceSort),
@@ -1027,6 +1033,7 @@ export function ProjectBlock({
             accessibilityLabel={expandable ? t(collapsed ? "common.expand" : "common.collapse", { name }) : name}
             accessibilityState={expandable ? { expanded: !collapsed } : undefined}
             {...sidebarNavProps({ pgNav: "" })}
+            {...contextActions(() => onMenu(reference))}
             accessibilityHint={t("project.dragHint")}
             onPress={expandable ? toggle : undefined}
             onLongPress={handle.onLongPress}

@@ -29,7 +29,7 @@ import { activeFamily, relationshipRows, type AgentRelationships, type Relations
 import { RelationshipRail, familyColor, withAlpha, type RailSegment } from "./relationship-rail";
 import { agentIndicator } from "./model";
 import { MetaLine, StatusDot, TimeAgo, WorkspaceRow, indicatorColor, useRowStyles, type WorkspaceTabs } from "./rows";
-import { sidebarNavProps } from "./web";
+import { contextActions, sidebarNavProps } from "./web";
 
 /** Narrow external store isolating hover highlight updates from the rest of the sidebar tree. */
 export interface RelationshipHoverStore {
@@ -144,6 +144,7 @@ export interface RelationshipActions {
   activeAgentKey: string | null;
   hoverStore: RelationshipHoverStore;
   open(agent: AgentRef): void;
+  workspaceMenu(reference: WorkspaceRef): void;
   register(key: string, node: View | null): void;
   refresh(): void;
   refreshSync(): void;
@@ -469,6 +470,7 @@ function AgentRowContent({
           accessibilityRole="button"
           accessibilityState={{ selected: active }}
           accessibilityLabel={openLabel}
+          {...contextActions(() => sidebar.workspaceMenu(workspaceRef))}
           onPress={() => sidebar.open(agent)}
           onHoverIn={() => {
             setHovered(true);

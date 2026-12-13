@@ -136,7 +136,7 @@ test("deleting a group with only offline projects asks for confirmation and coun
   const sidebar = mountSidebar(t, { groups: [group("offline", "Offline group", [offline.ref.key])] });
   await sidebar.press("Delete group Offline group");
   assert.ok(sidebar.buttons().includes("Delete"));
-  assert.match(sidebar.text(), /Its 1 project moves to Ungrouped/);
+  assert.match(sidebar.text(), /Its 1 project moves to Other/);
   assert.deepEqual(sidebar.writes, []);
 });
 

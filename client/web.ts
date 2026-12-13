@@ -37,6 +37,17 @@ export function sidebarNavProps(dataSet: Record<string, string>) {
   return Platform.OS === "web" ? { dataSet } : {};
 }
 
+export function contextActions(open: () => void) {
+  if (Platform.OS !== "web") return {};
+  return {
+    onContextMenu(event: { preventDefault(): void; stopPropagation(): void }) {
+      event.preventDefault();
+      event.stopPropagation();
+      open();
+    },
+  };
+}
+
 interface SidebarElement {
   addEventListener(type: string, listener: (event: SidebarKeyEvent) => void): void;
   removeEventListener(type: string, listener: (event: SidebarKeyEvent) => void): void;
