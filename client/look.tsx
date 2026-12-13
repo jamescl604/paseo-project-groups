@@ -11,6 +11,9 @@ import {
 /** Concrete sizes derived from the appearance settings. Every row reads these. */
 export interface Look {
   text: number;
+  projectText: number;
+  headingText: number;
+  headingLine: number;
   line: number;
   small: number;
   smallLine: number;
@@ -56,16 +59,22 @@ const INDENT = {
 export const DEFAULT_APPEARANCE: AppearanceValues = appearanceDocument.schema.parse({});
 
 export function lookFrom(values: AppearanceValues): Look {
-  const text = values.textSize;
-  const small = Math.max(9, text - 1);
+  // Paseo 0.21.2 uses the base size for workspace titles, 13 for projects and sm for sections.
+  const native = values.textSize === "native";
+  const text = typeof values.textSize === "number" ? values.textSize : 14;
+  const small = native ? 12 : Math.max(9, text - 1);
+  const line = native ? 20 : Math.round(text * 1.34);
   // Rows grow with large text so two-line Korean glyphs never clip.
-  const row = Math.max(ROW[values.density], Math.round(text * 1.34) + 8);
+  const row = Math.max(ROW[values.density], line + 8);
   const indent = INDENT[values.indent];
   return {
     text,
-    line: Math.round(text * 1.34),
+    projectText: native ? 13 : text,
+    headingText: native ? 12 : text,
+    headingLine: native ? 16 : line,
+    line,
     small,
-    smallLine: Math.round(small * 1.4),
+    smallLine: native ? 16 : Math.round(small * 1.4),
     icon: text + 1,
     row,
     header: row + 2,

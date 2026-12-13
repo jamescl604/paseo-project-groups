@@ -45,8 +45,8 @@ export function rowStyles(theme: Theme, look: Look) {
     groupName: {
       flex: 1,
       color: theme.colors.foreground,
-      fontSize: look.text,
-      lineHeight: look.line,
+      fontSize: look.headingText,
+      lineHeight: look.headingLine,
       fontWeight: look.boldGroupNames ? ("600" as const) : ("400" as const),
     },
     mutedHeading: {
@@ -60,8 +60,8 @@ export function rowStyles(theme: Theme, look: Look) {
     projectName: {
       flex: 1,
       color: theme.colors.foregroundMuted,
-      fontSize: look.text,
-      lineHeight: look.line,
+      fontSize: look.projectText,
+      lineHeight: look.headingLine,
       fontWeight: "400" as const,
     },
     workspaceName: { flex: 1, color: theme.colors.foreground, fontSize: look.text, lineHeight: look.line, opacity: 0.76 },

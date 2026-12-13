@@ -6,6 +6,21 @@ const { createLoader, flattenStyle, noopDrag, plain, theme } = require("./helper
 
 const noop = () => {};
 
+test("Paseo default matches native sidebar sizes and preserves numeric preferences", () => {
+  const load = createLoader();
+  const { appearanceDocument } = load("shared/settings.ts");
+  const { lookFrom } = load("client/look.tsx");
+  const { rowStyles } = load("client/rows.tsx");
+  const sizes = (values) => {
+    const styles = rowStyles(theme, lookFrom(appearanceDocument.schema.parse(values)));
+    return [styles.workspaceName, styles.projectName, styles.groupName, styles.mutedHeading].map((s) => s.fontSize);
+  };
+  assert.deepEqual(sizes({}), [14, 13, 12, 12]);
+  assert.deepEqual(sizes({ textSize: "native" }), [14, 13, 12, 12]);
+  assert.deepEqual(sizes({ textSize: 12 }), [12, 12, 12, 11]);
+  assert.deepEqual(sizes({ textSize: 14 }), [14, 14, 14, 13]);
+});
+
 const model = createLoader()("client/model.ts");
 
 test("mostUrgent follows Paseo's order and ignores unknown values", () => {

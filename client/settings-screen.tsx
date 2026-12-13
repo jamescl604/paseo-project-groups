@@ -497,14 +497,14 @@ export function AppearanceSettings({ theme, layout }: PluginSurfaceProps) {
                     label={t("settings.textSize")}
                     hint={t("settings.textSizeHint")}
                     value={String(values.textSize)}
-                    options={TEXT_SIZES.map((size) => ({
-                      value: String(size),
-                      label:
-                        size === 12
-                          ? t("settings.textSizeDefault", { size })
-                          : t("settings.textSizeOption", { size }),
-                    }))}
-                    onValueChange={(value) => update({ textSize: Number(value) })}
+                    options={[
+                      { value: "native", label: t("settings.textSizeDefault") },
+                      ...TEXT_SIZES.map((size) => ({
+                        value: String(size),
+                        label: t("settings.textSizeOption", { size }),
+                      })),
+                    ]}
+                    onValueChange={(value) => update({ textSize: value === "native" ? "native" : Number(value) })}
                   />
                   <SettingsSelect
                     label={t("settings.density")}

@@ -54,7 +54,7 @@ export const appearanceDocument = defineSettings({
   scope: "device",
   version: 1,
   schema: z.object({
-    textSize: z.number().int().min(10).max(18).default(12),
+    textSize: z.union([z.literal("native"), z.number().int().min(10).max(18)]).default("native"),
     density: z.enum(DENSITIES).default("comfortable"),
     indent: z.enum(INDENTS).default("normal"),
     /** Extra space between groups, separate from row height. */

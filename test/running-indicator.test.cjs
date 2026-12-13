@@ -248,6 +248,17 @@ test("all five marks are one tap away and both preview sizes follow the selectio
   assert.equal(saves[0].textSize, 14);
 });
 
+test("Paseo default can be selected without resetting other appearance choices", async (t) => {
+  const { renderer, saves, press } = settingsScreen(t, { textSize: 12, showIcons: false });
+  press("Appearance");
+  const picker = () => renderer.root.findByProps({ label: "Text size" }).props;
+  assert.equal(picker().value, "12");
+  assert.equal(picker().options.find((option) => option.value === "native").label, "Paseo default");
+  await act(async () => picker().onValueChange("native"));
+  assert.equal(saves.at(-1).textSize, "native");
+  assert.equal(saves.at(-1).showIcons, false);
+});
+
 test("settings tabs expose each control once, keep the preview and do not save on navigation", (t) => {
   const { renderer, saves, preview, press } = settingsScreen(t, {});
   const controls = () => renderer.root.findAll((node) => ["SettingsSwitch", "SettingsSelect"].includes(node.type))

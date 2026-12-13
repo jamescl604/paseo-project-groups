@@ -214,8 +214,8 @@ function Ghost({ subject, reference, y, theme }: {
         numberOfLines={1}
         style={{
           color: colors.name ?? theme.colors.foreground,
-          fontSize: look.text,
-          lineHeight: look.line,
+          fontSize: subject.kind === "group" ? look.headingText : look.projectText,
+          lineHeight: look.headingLine,
         }}
       >
         {subject.label}
