@@ -15,8 +15,15 @@ contributor's own setup and is never committed.
 
 - `npm test` (node:test, `test/*.test.cjs`) and `npm run typecheck`. Both must pass; CI runs both
   on every pull request.
-- `paseo plugin install <this folder>`, then `paseo plugin reload project-groups` after edits.
+- `paseo plugin install <this folder>`, then `paseo plugin reload project-groups-plus` after edits.
 - `paseo plugin remove` deletes `~/.paseo/plugin-settings/project-groups/`. Back it up first.
+
+## Publishing
+
+- This fork may push `sidebar-preferences` to `origin` without a separate approval prompt after
+  `npm test`, `npm run typecheck`, and `git diff --check` pass.
+- Keep `main` aligned with upstream. Do not push `main` or unrelated branches from this checkout.
+- After a push, update the installed checkout and run `paseo plugin reload project-groups-plus`.
 
 ## Code map
 
