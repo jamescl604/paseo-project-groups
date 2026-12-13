@@ -715,7 +715,7 @@ for (const compact of [false, true]) {
   });
 }
 
-for (const kind of ["projects", "workspaces"]) {
+for (const kind of ["groups", "projects", "workspaces"]) {
   test(kind + " share searchable icons, emoji and separate color controls", (t) => {
     const load = createLoader();
     const { DecorateDialog } = load("client/decor.tsx");
@@ -735,6 +735,12 @@ for (const kind of ["projects", "workspaces"]) {
     assert.equal(saved.icon, "lucide:Rocket");
     assert.equal(saved.color, "#ABCD01");
     assert.equal(saved.nameColor, "accent");
+    const { decorationsDocument } = load("shared/settings.ts");
+    const validate = () => require("zod").z.json().parse(decorationsDocument.schema.parse({ [kind]: { demo: saved } }));
+    validate();
+    act(() => control("Same as icon").onPress());
+    act(() => control("Done").onPress());
+    assert.equal(validate()[kind].demo.nameColor, undefined);
     const emoji = renderer.root.findAllByType("TextInput").find((node) => node.props.defaultValue === "");
     act(() => emoji.props.onChangeText("🌿"));
     act(() => control("Done").onPress());
@@ -803,8 +809,18 @@ for (const showIcons of [true, false]) {
     verify(control("MacBook"), theme.colors.accent);
     await press("Edit host color for MacBook");
     assert.equal(renderer.root.findAllByProps({ accessibilityLabel: "Search icons" }).length, 0);
+    await act(async () => renderer.root.findByProps({ accessibilityRole: "checkbox" }).props.onPress());
+    await press("Done");
+    assert.equal(harness.savedDecorations().hosts["host-a"].matchAccent, true);
+    await press("Edit host color for MacBook");
+    await press("Orange");
+    await press("Done");
+    assert.equal(harness.savedDecorations().hosts?.["host-a"]?.color, "#F76B15");
+    verify(control("MacBook"), "#F76B15");
+    await press("Edit host color for MacBook");
     act(() => control("#RRGGBB").props.onChangeText("f48042"));
     await press("Done");
+    assert.equal(harness.savedDecorations().hosts?.["host-a"]?.color, "#F48042");
     verify(control("MacBook"), "#F48042");
     verify(control("Linux Box"), theme.colors.accent);
     const { HostDetail } = harness.load("client/rows.tsx");
@@ -819,6 +835,7 @@ for (const showIcons of [true, false]) {
     await press("Edit host color for MacBook");
     await press("Reset");
     await press("Done");
+    assert.equal(harness.savedDecorations().hosts["host-a"], undefined);
     await selectView(renderer, "By host");
     verify(control("MacBook"), theme.colors.accent);
     assert.deepEqual(harness.savedLayouts, []);

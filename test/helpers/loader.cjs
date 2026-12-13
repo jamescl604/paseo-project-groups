@@ -348,7 +348,10 @@ function makeHarness({
       }
       if (doc.id === "decorations") {
         return readySettings(`d${decorationRevision}`, doc.schema.parse(decorations), async (next) => {
-          decorations = next;
+          // Paseo validates the parsed output as JSON before sending the settings RPC.
+          const result = require("zod").z.json().safeParse(await doc.schema.parseAsync(next));
+          if (!result.success) return false;
+          decorations = result.data;
           decorationRevision++;
           listener?.();
           return true;
@@ -495,6 +498,7 @@ function makeHarness({
     toastErrors,
     savedLayouts,
     savedGroups,
+    savedDecorations: () => decorations,
     scrollCalls,
   };
 }

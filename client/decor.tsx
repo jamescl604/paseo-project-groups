@@ -301,9 +301,19 @@ export function DecorateDialog({
   const invalid = typed !== null && !/^#?[0-9a-f]{6}$/i.test(typed);
   const choose = (color: string | null) => {
     setTyped(null);
-    setDraft((current) => nameMode
-      ? { ...current, nameColor: color ?? undefined }
-      : { ...current, color: color === "accent" ? null : color, matchAccent: color === "accent" || undefined });
+    setDraft((current) => {
+      // Paseo validates settings as JSON. Omit cleared options instead of assigning undefined.
+      const next = { ...current };
+      if (nameMode) {
+        if (color === null) delete next.nameColor;
+        else next.nameColor = color;
+      } else {
+        next.color = color === "accent" ? null : color;
+        if (color === "accent") next.matchAccent = true;
+        else delete next.matchAccent;
+      }
+      return next;
+    });
   };
   // Keep an icon picked from search in view when the dialog opens again.
   const picked = initial.icon?.startsWith("lucide:") ? initial.icon.slice("lucide:".length) : null;
