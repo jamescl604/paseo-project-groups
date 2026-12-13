@@ -192,6 +192,7 @@ const en = {
     looksSaveFailed: "Couldn't save the icon and color. Try again.",
   },
   decorate: {
+    hostColor: "Edit host color for {{name}}",
     titleWithIcon: "Icon and color for “{{name}}”",
     titleColor: "Color for “{{name}}”",
     color: "Color",
@@ -494,6 +495,7 @@ const ko = {
     looksSaveFailed: "아이콘과 색을 저장하지 못했습니다. 다시 시도해 주세요.",
   },
   decorate: {
+    hostColor: "{{name}} 호스트 색 변경",
     titleWithIcon: "‘{{name}}’ 아이콘과 색",
     titleColor: "‘{{name}}’ 색 지정",
     color: "색",
@@ -787,6 +789,7 @@ const zhCN = {
     looksSaveFailed: "图标和颜色保存失败，请重试",
   },
   decorate: {
+    hostColor: "编辑主机“{{name}}”的颜色",
     titleWithIcon: "“{{name}}”的图标和颜色",
     titleColor: "“{{name}}”的颜色",
     color: "颜色",
@@ -1096,6 +1099,7 @@ const es = {
     looksSaveFailed: "No se pudo guardar el ícono y el color. Intenta de nuevo.",
   },
   decorate: {
+    hostColor: "Editar el color del host «{{name}}»",
     titleWithIcon: "Ícono y color de «{{name}}»",
     titleColor: "Color de «{{name}}»",
     color: "Color",

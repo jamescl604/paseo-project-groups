@@ -140,7 +140,7 @@ export const decorationSchema = z.object({
 export type Decoration = z.infer<typeof decorationSchema>;
 
 /**
- * Colors and icons keyed by group id, project ref key and workspace ref key. Host scope so every
+ * Colors and icons keyed by host id, group id, project ref key and workspace ref key. Host scope so every
  * client of this daemon sees the same look. Paseo's own project icons are not changed.
  */
 export const decorationsDocument = defineSettings({
@@ -148,6 +148,7 @@ export const decorationsDocument = defineSettings({
   scope: "host",
   version: 1,
   schema: z.object({
+    hosts: z.record(z.string(), decorationSchema).default({}),
     groups: z.record(z.string(), decorationSchema).default({}),
     projects: z.record(z.string(), decorationSchema).default({}),
     workspaces: z.record(z.string(), decorationSchema).default({}),

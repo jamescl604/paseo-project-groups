@@ -396,13 +396,15 @@ export function GroupHeader({
   );
 }
 
-export function HostDetail({ label, theme }: { label: string; theme: Theme }) {
+export function HostDetail({ label, theme, hostId }: { label: string; theme: Theme; hostId?: string }) {
+  const decorations = useDecorations();
+  const color = (hostId && decorationColors(decorations.get("hosts", hostId), theme).icon) ?? theme.colors.accent;
   const look = useLook();
   const styles = useRowStyles(theme);
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 3, minWidth: 0, flexShrink: 1 }}>
-      {look.showIcons && <Icon name="Server" size={look.small} color={theme.colors.accent} />}
-      <Text selectable={false} numberOfLines={1} style={[styles.detail, { flexShrink: 1, color: theme.colors.accent }]}>
+      {look.showIcons && <Icon name="Server" size={look.small} color={color} />}
+      <Text selectable={false} numberOfLines={1} style={[styles.detail, { flexShrink: 1, color }]}>
         {label}
       </Text>
     </View>
@@ -855,7 +857,7 @@ export function MetaLine({
   const host = look.hostNames?.get(hostId);
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 4, minWidth: 0, overflow: "hidden" }}>
-      {host && <HostDetail label={host} theme={theme} />}
+      {host && <HostDetail hostId={hostId} label={host} theme={theme} />}
       {host && (project || branch || labels.length) ? <Text style={styles.detail}>·</Text> : null}
       {project ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 3, flexShrink: 1, minWidth: 0 }}>

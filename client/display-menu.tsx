@@ -10,6 +10,7 @@ import {
   type AppearanceValues,
   type RowTrailing,
 } from "../shared/settings";
+import { decorationColors, HostColorButton, useDecorations, type Decorations } from "./decor";
 import { useT } from "./i18n";
 import { useLook, useViewActions } from "./look";
 import { useSettingsSaver } from "./save";
@@ -31,6 +32,7 @@ export function DisplayMenuButton({ view }: { view: PluginSidebarViewProps }) {
   const t = useT();
   const look = useLook();
   // Read here: the compact sheet renders outside the plugin's tree, where context falls back to its default.
+  const decorations = useDecorations();
   const { openAppearanceSettings, selectDefault } = useViewActions();
   const triggerRef = useRef<View>(null);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
@@ -63,13 +65,13 @@ export function DisplayMenuButton({ view }: { view: PluginSidebarViewProps }) {
       {open && compact ? (
         <Modal title={t("display.heading")} open onOpenChange={(next) => (next ? undefined : close())}>
           <Modal.Content contentContainerStyle={{ padding: 8, gap: 0 }}>
-            <DisplayMenu theme={view.theme} compact onClose={close} onOpenSettings={openAppearanceSettings} selectDefault={selectDefault} />
+            <DisplayMenu decorations={decorations} theme={view.theme} compact onClose={close} onOpenSettings={openAppearanceSettings} selectDefault={selectDefault} />
           </Modal.Content>
         </Modal>
       ) : null}
       {open && !compact && anchor ? (
         <Dropdown anchor={anchor} theme={view.theme} onClose={close}>
-          <DisplayMenu theme={view.theme} compact={false} onClose={close} onOpenSettings={openAppearanceSettings} selectDefault={selectDefault} />
+          <DisplayMenu decorations={decorations} theme={view.theme} compact={false} onClose={close} onOpenSettings={openAppearanceSettings} selectDefault={selectDefault} />
         </Dropdown>
       ) : null}
     </>
@@ -101,8 +103,8 @@ export function ViewMenu({ view, mode, select }: {
         minHeight: layout.compact ? 44 : 34, borderRadius: 6,
         backgroundColor: pressed || key === mode ? theme.colors.surface2 : undefined,
       })}>
-      <Icon name={key === "host" ? "Server" : key === "project" ? "Folder" : "GitFork"}
-        size={15} color={theme.colors.foregroundMuted} />
+      {look.showIcons && <Icon name={key === "host" ? "Server" : key === "project" ? "Folder" : "GitFork"}
+        size={15} color={theme.colors.foregroundMuted} />}
       <Text style={{ flex: 1, color: theme.colors.foreground, fontSize: 13 }}>{labels[key]}</Text>
       {key === mode && <Icon name="Check" size={15} color={theme.colors.accent} />}
     </Pressable>
@@ -200,7 +202,8 @@ function ProjectFilterRow({ reference, host, ...row }: {
 }
 
 // Query choices only while the filter page is open. Keep the list independent of active filters.
-function FilterChoices({ page, values, update, ...row }: {
+function FilterChoices({ page, values, update, decorations, onClose, ...row }: {
+  decorations: Decorations; onClose: () => void;
   page: FilterPage; values: AppearanceValues; update: (patch: Partial<AppearanceValues>) => void;
   theme: Theme; compact: boolean;
 }) {
@@ -218,9 +221,21 @@ function FilterChoices({ page, values, update, ...row }: {
   return <>
     <Item {...row} label={all} checked={!selected.length} onPress={() => update({ [field]: [] })} />
     <Separator theme={row.theme} />
-    {page === "host" && hosts.map((host) => (
-      <Item key={host.serverId} {...row} {...choice(host.serverId)} label={host.label || host.serverId} icon="Server" />
-    ))}
+    {page === "host" && hosts.map(({ serverId, label }) => {
+      const name = label || serverId;
+      const color = decorationColors(decorations.get("hosts", serverId), row.theme).icon ?? row.theme.colors.accent;
+      return (
+        <View key={serverId} style={{ flexDirection: "row", alignItems: "center" }}>
+          <View style={{ flex: 1 }}>
+            <Item {...row} {...choice(serverId)} label={name} icon={values.showIcons ? "Server" : undefined} tint={color} />
+          </View>
+          <HostColorButton theme={row.theme} name={name} onPress={() => {
+            onClose();
+            decorations.open({ kind: "hosts", key: serverId, name });
+          }} />
+        </View>
+      );
+    })}
     {page === "project" && projects.map((project) => (
       <ProjectFilterRow key={project.key} reference={project} {...row} {...choice(project.key)}
         host={hosts.length > 1 ? hosts.find((host) => host.serverId === project.hostId)?.label : undefined} />
@@ -235,6 +250,7 @@ function FilterChoices({ page, values, update, ...row }: {
 }
 
 function DisplayMenu({
+  decorations,
   theme,
   compact,
   onClose,
@@ -244,6 +260,7 @@ function DisplayMenu({
   theme: Theme;
   compact: boolean;
   onClose: () => void;
+  decorations: Decorations;
   onOpenSettings: () => void;
   selectDefault?: () => Promise<void>;
 }) {
@@ -320,7 +337,7 @@ function DisplayMenu({
     </>;
   }
   if (page === "project" || page === "host" || page === "labels") {
-    return <>{back}<FilterChoices page={page} values={values} update={update} {...row} /></>;
+    return <>{back}<FilterChoices decorations={decorations} onClose={onClose} page={page} values={values} update={update} {...row} /></>;
   }
   if (page === "sort") {
     return (
@@ -367,7 +384,7 @@ function DisplayMenu({
         <Item {...row} label={t("display.project")} icon="Folder"
           checked={values.showProjectName ?? (mode === "relation" || values.grouping !== "project")}
           onPress={() => update({ showProjectName: !(values.showProjectName ?? (mode === "relation" || values.grouping !== "project")) })} />
-        {mode !== "host" && <Item {...row} label={t("display.host")} icon="Server"
+        {mode !== "host" && <Item {...row} label={t("display.host")} icon={values.showIcons ? "Server" : undefined}
           checked={values.showHostTags} onPress={() => update({ showHostTags: !values.showHostTags })} />}
         <Separator theme={theme} />
         <Item
@@ -448,6 +465,7 @@ function Item({
   compact,
   onPress,
   icon,
+  tint,
   value,
   checked,
 }: {
@@ -456,6 +474,7 @@ function Item({
   compact: boolean;
   onPress: () => void;
   icon?: string;
+  tint?: string;
   value?: string;
   checked?: boolean;
 }) {
@@ -480,8 +499,8 @@ function Item({
         backgroundColor: hovered ? theme.colors.surface2 : undefined,
       }}
     >
-      {icon ? <Icon name={icon} size={14} color={muted} /> : null}
-      <Text numberOfLines={1} style={{ flex: 1, color: theme.colors.foreground, fontSize: 13 }}>
+      {icon ? <Icon name={icon} size={14} color={tint ?? muted} /> : null}
+      <Text numberOfLines={1} style={{ flex: 1, color: tint ?? theme.colors.foreground, fontSize: 13 }}>
         {label}
       </Text>
       {value ? (

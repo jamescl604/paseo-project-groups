@@ -3,6 +3,7 @@ import { Icon, Modal, ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import type { Decoration, DecorationKind, DecorationsValues } from "../shared/settings";
+import { useLook } from "./look";
 import { useT } from "./i18n";
 import { searchIcons } from "./lucide-names";
 import { firstGraphemes } from "./text";
@@ -89,7 +90,7 @@ export interface Decorations {
   open(target: DecorateTarget): void;
 }
 
-const EMPTY_VALUES: DecorationsValues = { groups: {}, projects: {}, workspaces: {} };
+const EMPTY_VALUES: DecorationsValues = { hosts: {}, groups: {}, projects: {}, workspaces: {} };
 
 export const DecorationsContext = createContext<Decorations>({
   values: EMPTY_VALUES,
@@ -97,6 +98,18 @@ export const DecorationsContext = createContext<Decorations>({
   open: () => {},
 });
 export const useDecorations = () => useContext(DecorationsContext);
+
+export function HostColorButton({ name, theme, onPress, size = 14 }: {
+  name: string; theme: Theme; onPress: () => void; size?: number;
+}) {
+  const t = useT();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={t("decorate.hostColor", { name })}
+      onPress={onPress} style={{ padding: 6 }}>
+      <Icon name="Palette" size={size} color={theme.colors.foregroundMuted} />
+    </Pressable>
+  );
+}
 
 export function Swatch({
   color,
@@ -263,6 +276,7 @@ export function DecorateDialog({
   onClose: () => void;
 }) {
   const t = useT();
+  const { showIcons } = useLook();
   const [draft, setDraft] = useState<Decoration>(initial);
   // The emoji field is uncontrolled so phone keyboards can compose text undisturbed. Picking a
   // listed icon clears it by remounting it with an empty seed.
@@ -276,9 +290,10 @@ export function DecorateDialog({
   };
   // Uncontrolled like the emoji field; the state only mirrors what was typed.
   const [query, setQuery] = useState("");
-  const fallback = target.kind === "projects" ? "Folder" : null;
+  const host = target.kind === "hosts";
+  const fallback = host ? "Server" : target.kind === "projects" ? "Folder" : null;
   const colors = decorationColors(draft, theme);
-  const iconColor = colors.icon ?? theme.colors.foregroundMuted;
+  const iconColor = colors.icon ?? (host ? theme.colors.accent : theme.colors.foregroundMuted);
   const [nameMode, setNameMode] = useState(false);
   const [wheel, setWheel] = useState(false);
   const [typed, setTyped] = useState<string | null>(null);
@@ -294,7 +309,7 @@ export function DecorateDialog({
   const picked = initial.icon?.startsWith("lucide:") ? initial.icon.slice("lucide:".length) : null;
   const listed = picked && !ICONS.includes(picked) ? [picked, ...ICONS] : ICONS;
   const shown = query.trim() ? searchIcons(query, 48) : listed.filter((name) => name !== fallback);
-  const title = t("decorate.titleWithIcon", { name: target.name });
+  const title = t(host ? "decorate.hostColor" : "decorate.titleWithIcon", { name: target.name });
 
   const setEmojiIcon = (text: string) => {
     // The icon slot holds one character, so keep the first whole emoji or letter.
@@ -321,17 +336,17 @@ export function DecorateDialog({
             backgroundColor: theme.colors.surface1,
           }}
         >
-          <DecorIcon icon={draft.icon} fallback={fallback} color={iconColor} size={16} />
+          {(!host || showIcons) && <DecorIcon icon={draft.icon} fallback={fallback} color={iconColor} size={16} />}
           <Text
             numberOfLines={1}
-            style={{ flex: 1, fontSize: 14, color: colors.name ?? theme.colors.foreground }}
+            style={{ flex: 1, fontSize: 14, color: colors.name ?? (host ? theme.colors.accent : theme.colors.foreground) }}
           >
             {target.name}
           </Text>
         </View>
 
         <View style={{ gap: 8 }}>
-          <View style={{ flexDirection: "row", gap: 6 }}>
+          {!host && <View style={{ flexDirection: "row", gap: 6 }}>
             {[false, true].map((mode) => (
               <Pressable key={String(mode)} accessibilityRole="tab" accessibilityState={{ selected: nameMode === mode }}
                 onPress={() => { setNameMode(mode); setTyped(null); }}
@@ -339,7 +354,7 @@ export function DecorateDialog({
                 <Text style={{ color: theme.colors.foreground }}>{t(mode ? "sidebar.nameTint" : "sidebar.iconTint")}</Text>
               </Pressable>
             ))}
-          </View>
+          </View>}
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
             <Swatch
               color={null}
@@ -386,7 +401,7 @@ export function DecorateDialog({
           {wheel && <ColorWheel key={String(nameMode)} theme={theme} choose={choose} />}
         </View>
 
-        <View style={{ gap: 8 }}>
+        {!host && <View style={{ gap: 8 }}>
           <SectionTitle title={t("decorate.icon")} theme={theme} />
           <TextInput
             accessibilityLabel={t("decorate.iconSearchLabel")}
@@ -462,7 +477,7 @@ export function DecorateDialog({
               backgroundColor: theme.colors.surface1,
             }}
           />
-        </View>
+        </View>}
 
         <View style={{ flexDirection: "row", gap: 8, justifyContent: "flex-end" }}>
           <Pressable

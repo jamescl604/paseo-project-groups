@@ -124,11 +124,11 @@ test("removing a project uses the latest group and decoration documents after th
   const fromPhone = group("phone", "New from phone");
   await act(async () => {
     sidebar.update("groups", { groups: [...sidebar.values("groups").groups, fromPhone], parents: {} });
-    sidebar.update("decorations", { ...sidebar.values("decorations"), groups: { phone: tint } });
+    sidebar.update("decorations", { ...sidebar.values("decorations"), hosts: { local: tint }, groups: { phone: tint } });
   });
   await act(async () => finishRemoval({ removedWorkspaceIds: ["hidden"] }));
   assert.deepEqual(sidebar.values("groups"), { groups: [group("original", "Original"), fromPhone], parents: {} });
-  assert.deepEqual(sidebar.values("decorations"), { groups: { phone: tint }, projects: {}, workspaces: { [foreignKey]: tint } });
+  assert.deepEqual(sidebar.values("decorations"), { hosts: { local: tint }, groups: { phone: tint }, projects: {}, workspaces: { [foreignKey]: tint } });
 });
 
 test("deleting a group with only offline projects asks for confirmation and counts them", async (t) => {

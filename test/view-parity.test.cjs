@@ -783,3 +783,45 @@ test("By host keeps status sections separate and suppresses repeated workspace h
     assert.equal(textOf(renderer.toJSON()).split("MacBook").length, 2);
   }
 });
+
+for (const showIcons of [true, false]) {
+  test("host color follows its server across views and resets, showIcons=" + showIcons, async (t) => {
+    const data = parityFixture();
+    const other = ref("project", "host-b", "other");
+    data.projects.push({ ref: other, displayName: "Gamma", hostId: "host-b", rootPath: "/gamma" });
+    const harness = makeHarness({ ...data, locale: "en", compact: true, appearance: { byHost: true, showIcons } });
+    const renderer = harness.mount();
+    t.after(() => harness.unmount());
+    const control = (accessibilityLabel) => renderer.root.findByProps({ accessibilityLabel });
+    const press = (label) => act(async () => { control(label).props.onPress(); });
+    const verify = (row, color) => {
+      const icons = row.findAllByType("Icon").filter((icon) => icon.props.name === "Server");
+      assert.equal(icons.length, showIcons ? 1 : 0);
+      if (showIcons) assert.equal(icons[0].props.color, color);
+      assert.equal(flattenStyle(row.findByType("Text").props.style).color, color);
+    };
+    verify(control("MacBook"), theme.colors.accent);
+    await press("Edit host color for MacBook");
+    assert.equal(renderer.root.findAllByProps({ accessibilityLabel: "Search icons" }).length, 0);
+    act(() => control("#RRGGBB").props.onChangeText("f48042"));
+    await press("Done");
+    verify(control("MacBook"), "#F48042");
+    verify(control("Linux Box"), theme.colors.accent);
+    const { HostDetail } = harness.load("client/rows.tsx");
+    for (const mode of ["By project", "By relation"]) {
+      await selectView(renderer, mode);
+      const details = renderer.root.findAllByType(HostDetail);
+      assert.ok(details.length);
+      for (const detail of details) verify(detail, "#F48042");
+    }
+    await press("Display preferences");
+    await press("Host");
+    await press("Edit host color for MacBook");
+    await press("Reset");
+    await press("Done");
+    await selectView(renderer, "By host");
+    verify(control("MacBook"), theme.colors.accent);
+    assert.deepEqual(harness.savedLayouts, []);
+    assert.deepEqual(harness.toastErrors, []);
+  });
+}

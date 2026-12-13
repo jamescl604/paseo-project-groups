@@ -286,6 +286,7 @@ function makeHarness({
   let groupsRevision = 1;
   let currentCollapsed = [...collapsed];
   let layoutRevision = 1;
+  let decorationRevision = 1;
   let appearanceRevision = 1;
   let listener = null;
 
@@ -346,7 +347,12 @@ function makeHarness({
         });
       }
       if (doc.id === "decorations") {
-        return readySettings("d1", decorations);
+        return readySettings(`d${decorationRevision}`, doc.schema.parse(decorations), async (next) => {
+          decorations = next;
+          decorationRevision++;
+          listener?.();
+          return true;
+        });
       }
       return readySettings(`a${appearanceRevision}`, doc.schema.parse(appearance), async (next) => {
         appearance = next;

@@ -27,6 +27,7 @@ import {
 } from "../shared/settings";
 import {
   DecorateDialog,
+  HostColorButton,
   DecorationsContext,
   DecorIcon,
   decorationColors,
@@ -109,7 +110,7 @@ const EMPTY_PARENTS: Parents = {};
 /** Startup and reconnects settle before a missing parent is checked with the daemon. */
 const PARENT_CHECK_DELAY_MS = 3000;
 const PARENT_CHECK_RETRY_MS = 30_000;
-const EMPTY_DECORATIONS: DecorationsValues = { groups: {}, projects: {}, workspaces: {} };
+const EMPTY_DECORATIONS: DecorationsValues = { hosts: {}, groups: {}, projects: {}, workspaces: {} };
 
 type Theme = PluginSidebarViewProps["theme"];
 
@@ -602,7 +603,7 @@ function GroupsList(view: PluginSidebarViewProps & {
   const decorations = useMemo<Decorations>(
     () => ({
       values: decorationValues,
-      get: (kind, key) => decorationValues[kind][key] ?? EMPTY_DECORATION,
+      get: (kind, key) => decorationValues[kind]?.[key] ?? EMPTY_DECORATION,
       open: (target) => setDialog({ kind: "decorate", target }),
     }),
     [decorationValues],
@@ -1207,6 +1208,7 @@ function GroupsList(view: PluginSidebarViewProps & {
       membersOf(group.id).length || (!filtering && (!id || (!group.projects.length && id === hostIds[0]))));
     if (filtering && !visibleGroups.length && !keys.length) return null;
     const hostKey = `h:${id}`;
+    const hostColor = (id && decorationColors(decorations.get("hosts", id), view.theme).icon) ?? view.theme.colors.accent;
     const projectBlock = (reference: ProjectRef, groupId: string | null, nested = false): ReactNode => {
       const children = nested
         ? []
@@ -1237,12 +1239,18 @@ function GroupsList(view: PluginSidebarViewProps & {
 
     return (
       <View key={hostKey}>
-        {id && <Pressable accessibilityRole="button" accessibilityLabel={hostLabel(id)}
-          accessibilityState={{ expanded: !collapsed.has(hostKey) }}
-          onPress={() => toggle(hostKey)} style={styles.header}>
-          <Icon name={collapsed.has(hostKey) ? "ChevronRight" : "ChevronDown"} size={look.icon} color={view.theme.colors.accent} />
-          <Text numberOfLines={1} style={[styles.groupName, { color: view.theme.colors.accent }]}>{hostLabel(id)}</Text>
-        </Pressable>}
+        {id && <View style={styles.header}>
+          <Pressable accessibilityRole="button" accessibilityLabel={hostLabel(id)}
+            accessibilityState={{ expanded: !collapsed.has(hostKey) }}
+            onPress={() => toggle(hostKey)}
+            style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 6, minHeight: look.header }}>
+            <Icon name={collapsed.has(hostKey) ? "ChevronRight" : "ChevronDown"} size={look.icon} color={hostColor} />
+            {look.showIcons && <Icon name="Server" size={look.icon} color={hostColor} />}
+            <Text numberOfLines={1} style={[styles.groupName, { color: hostColor }]}>{hostLabel(id)}</Text>
+          </Pressable>
+          <HostColorButton name={hostLabel(id)} theme={view.theme} size={look.icon}
+            onPress={() => decorations.open({ kind: "hosts", key: id, name: hostLabel(id) })} />
+        </View>}
         {(!id || !collapsed.has(hostKey)) && <View style={{ paddingLeft: id ? 10 : 0 }}>
           {flat ? <WorkspaceList view={view} host={id} matches={workspaceProjects} render={renderWorkspace} /> : <>
           {!filtering && !id && groups.length === 0 ? (
