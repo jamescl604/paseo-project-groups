@@ -283,6 +283,7 @@ const en = {
     reset: "Reset",
     resetLabel: "Reset appearance to defaults",
     resetAction: "Reset",
+    authorCredit: "Juho Lee (@topar12) created Project groups for Paseo and wrote nearly all of the code. This fork adds a few sidebar customizations.",
   },
 };
 
@@ -554,6 +555,7 @@ const ko = {
     reset: "초기화",
     resetLabel: "언어를 제외한 모든 보기 설정 초기화",
     resetAction: "되돌리기",
+    authorCredit: "Juho Lee (@topar12) 님이 Paseo용 Project groups를 만들고 거의 모든 코드를 작성했습니다. 이 포크에는 사이드바 맞춤 설정 몇 가지를 추가했습니다.",
   },
 };
 
@@ -829,6 +831,7 @@ const zhCN = {
     reset: "重置",
     resetLabel: "恢复默认外观",
     resetAction: "重置",
+    authorCredit: "Juho Lee (@topar12) 创建了 Paseo 的 Project groups 插件并编写了几乎全部代码。此分支仅添加了几项侧边栏自定义功能。",
   },
 };
 
@@ -1115,6 +1118,7 @@ const es = {
     reset: "Restablecer",
     resetLabel: "Restaurar la apariencia predeterminada",
     resetAction: "Restablecer",
+    authorCredit: "Juho Lee (@topar12) creó Project groups para Paseo y escribió casi todo el código. Esta versión añade algunas opciones para personalizar la barra lateral.",
   },
 };
 

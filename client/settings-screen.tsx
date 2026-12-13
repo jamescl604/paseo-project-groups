@@ -642,6 +642,14 @@ export function AppearanceSettings({ theme, layout }: PluginSurfaceProps) {
           />
         </SettingsCard>
       </SettingsSection>
+      <View style={{ gap: 4, paddingBottom: 16, borderTopWidth: 1, borderTopColor: theme.colors.border, paddingTop: 16 }}>
+        <Text style={{ color: theme.colors.foregroundMuted, fontSize: 13, lineHeight: 19 }}>
+          {t("settings.authorCredit")}
+        </Text>
+        <Text selectable style={{ color: theme.colors.foregroundMuted, fontSize: 12 }}>
+          github.com/topar12/paseo-project-groups
+        </Text>
+      </View>
     </View>
   );
 }

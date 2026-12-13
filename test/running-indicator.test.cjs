@@ -259,6 +259,9 @@ test("settings tabs expose each control once, keep the preview and do not save o
     assert.ok(preview());
     const tabs = renderer.root.findAllByProps({ accessibilityRole: "tab" });
     assert.deepEqual(tabs.filter((node) => node.props["aria-selected"]).map((node) => node.props.accessibilityLabel), [tab]);
+    const footer = renderer.root.findAllByType("Text").slice(-2);
+    assert.match(footer[0].props.children, /Juho Lee .*@topar12.*created Project groups/);
+    assert.equal(footer[1].props.children, "github.com/topar12/paseo-project-groups");
     assert.ok(controls().includes(label));
     assert.ok(controls().includes("Language"));
     seen.push(...controls().filter((name) => name !== "Language"));

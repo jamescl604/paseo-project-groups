@@ -3,17 +3,6 @@
   "name": "Project groups",
   "description": "Group projects, track running subagents and open their work directly from the Paseo sidebar.",
   "icon": "assets/icon.png",
-  "media": [
-    "assets/thumbnail.png",
-    "assets/setup.png",
-    "assets/screenshot-sidebar.png",
-    "assets/screenshot-relations.png",
-    "assets/screenshot-drag.png",
-    "assets/screenshot-colors.png",
-    "assets/screenshot-display.png",
-    "assets/screenshot-settings.png",
-    "assets/screenshot-lines.png"
-  ],
   "requirements": {
     "paseo": ">=0.16.0"
   },
