@@ -152,7 +152,7 @@ test("the chosen mark shows on running rows in By project and By relation", (t) 
   const mount = (appearance, byRelation) => {
     const harness = makeHarness({
       locale: "en",
-      appearance,
+      appearance: byRelation ? { ...appearance, sidebarView: "relation" } : appearance,
       projects: [{ ref: project, hostId: "host-a", displayName: "App", rootPath: "/app", iconRevision: null }],
       workspaces: [
         {
@@ -172,9 +172,6 @@ test("the chosen mark shows on running rows in By project and By relation", (t) 
     });
     const renderer = harness.mount();
     t.after(() => harness.unmount());
-    if (byRelation) {
-      act(() => renderer.root.findByProps({ accessibilityLabel: "By relation", accessibilityRole: "button" }).props.onPress());
-    }
     const row = renderer.root.findByProps({ accessibilityLabel: "Open Build", accessibilityRole: "button" });
     return petsIn(row);
   };

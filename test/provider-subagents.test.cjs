@@ -1,3 +1,4 @@
+const { selectView } = require("./helpers/loader.cjs");
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { act } = require("react-test-renderer");
@@ -83,14 +84,14 @@ test("provider children are visible without separate Paseo agents, including nes
   verify();
   await act(async () => button("Hide subagents in Current work (2)").props.onPress());
   assert.ok(!textOf(renderer.toJSON()).includes("Marks"));
-  act(() => button("By relation").props.onPress());
+  await selectView(renderer, "By relation");
   verify();
   current = rows.map((row) => ({ ...row, status: "completed" }));
-  act(() => button("By project").props.onPress());
+  await selectView(renderer, "By project");
   assert.ok(button("Open Current work"));
   assert.equal(renderer.root.findAllByType("Pressable").filter((node) =>
     node.props.accessibilityLabel?.includes("subagents in Current work")).length, 0);
-  act(() => button("By relation").props.onPress());
+  await selectView(renderer, "By relation");
   assert.ok(!textOf(renderer.toJSON()).includes("Marks"));
 });
 

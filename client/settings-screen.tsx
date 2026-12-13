@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import {
   appearanceDocument,
+  sidebarMode, modeSettings,
   DENSITIES,
   GROUP_SPACINGS,
   INDENTS,
@@ -30,7 +31,7 @@ import { useT } from "./i18n";
 import { LANE_STEP, RAIL_ELBOW_INSET, RelationshipRail } from "./relationship-rail";
 import { DEFAULT_APPEARANCE, LookContext, lookFrom, useLook } from "./look";
 import { SubagentLine } from "./relationships";
-import { Badged, StatusBadge, HostTag, rowStyles, StatusDot, TabDisclosure } from "./rows";
+import { Badged, StatusBadge, HostDetail, rowStyles, StatusDot, TabDisclosure } from "./rows";
 import { isPet, RunningSpinner } from "./running-spinner";
 import { LabelChip } from "./labels";
 import { useSettingsSaver } from "./save";
@@ -307,7 +308,6 @@ function Preview({ values, theme, compact, showTabs }: {
           <Icon name="ChevronDown" size={look.icon - 1} color={muted} />
           {look.showProjectIcons ? <Icon name="Folder" size={look.icon} color={muted} /> : null}
           <Text style={styles.projectName}>my-app</Text>
-          {look.showHostTags && <HostTag label="Mac" theme={theme} />}
         </View>
         <View style={[styles.row, styles.rounded, styles.selected, { paddingLeft: look.workspaceIndent - 4 }]}>
           {dot(theme.colors.accent, true)}
@@ -315,8 +315,9 @@ function Preview({ values, theme, compact, showTabs }: {
             <Text numberOfLines={1} style={{ color: theme.colors.foreground, fontSize: look.text, lineHeight: look.line }}>
               {title}
             </Text>
-            {(showBranch || look.showLabels) && (
+            {((look.showHostTags && !look.byHost) || showBranch || look.showLabels) && (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                {look.showHostTags && !look.byHost && <HostDetail label="Mac" theme={theme} />}
                 {showBranch && <Icon name="GitBranch" size={look.small} color={muted} />}
                 {showBranch && <Text numberOfLines={1} style={[styles.detail, { flexShrink: 1 }]}>{branch}</Text>}
                 {look.showLabels && (
@@ -373,7 +374,6 @@ function Preview({ values, theme, compact, showTabs }: {
             {look.showProjectIcons ? <Icon name="Folder" size={look.icon} color={muted} /> : null}
           </Badged>}
           <Text style={styles.projectName}>api-server</Text>
-          {look.showHostTags && <HostTag label="Linux" theme={theme} />}
           {!look.showIcons && <StatusBadge status={folded("needs_input")} theme={theme} backdrop={false} />}
           <Text style={styles.detail}>3</Text>
         </View>
@@ -554,8 +554,16 @@ export function AppearanceSettings({ theme, layout }: PluginSurfaceProps) {
                   />}
                   <SettingsSwitch label={t("sidebar.showSearch")} value={values.showSearch}
                     onValueChange={(showSearch) => update({ showSearch })} />
-                  <SettingsSwitch label={t("sidebar.byHost")} value={values.byHost}
-                    onValueChange={(byHost) => update({ byHost })} />
+                  <SettingsSelect
+                    label={t("sidebar.viewMenu")}
+                    value={sidebarMode(values)}
+                    options={[
+                      { value: "project", label: t("relation.projects") },
+                      { value: "relation", label: t("relation.relationships") },
+                      { value: "host", label: t("sidebar.hostView") },
+                    ]}
+                    onValueChange={(mode) => update(modeSettings(mode))}
+                  />
                   <View style={{ padding: 12, gap: 6 }}>
                     <Text style={{ color: theme.colors.foreground }}>{t("sidebar.otherName")}</Text>
                     <TextInput accessibilityLabel={t("sidebar.otherName")} placeholder="Other"

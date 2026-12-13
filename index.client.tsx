@@ -8,6 +8,7 @@ const APPEARANCE_SETTINGS_ID = "appearance";
 
 // workspaceLayout was added in Paseo 0.19. Keep the existing 0.16 fallback.
 type SidebarClient = PluginClientContext & {
+  sidebarView?: { selectDefault(): Promise<void> };
   workspaceLayout?(id: string): {
     open(target: { panelId: "paseo/subagent"; params: { parentAgentId: string; subagentId: string } }): void;
   };
@@ -15,6 +16,7 @@ type SidebarClient = PluginClientContext & {
 
 export default function contribute(client: SidebarClient) {
   const actions: ViewActions = {
+    selectDefault: client.sidebarView?.selectDefault?.bind(client.sidebarView),
     openAppearanceSettings: () => client.openSettings(APPEARANCE_SETTINGS_ID),
   };
 

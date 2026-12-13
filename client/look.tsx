@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 import {
   appearanceDocument,
+  sidebarMode,
   type AppearanceValues,
   type RowTrailing,
   type RunningIndicator,
@@ -31,6 +32,9 @@ export interface Look {
   byHost: boolean;
   otherName: string;
   showHostTags: boolean;
+  hostNames?: ReadonlyMap<string, string>;
+  showProjectName?: boolean;
+  grouping: AppearanceValues["grouping"];
   showStatusDots: boolean;
   runningIndicator: RunningIndicator;
   runningColor: string | null;
@@ -60,6 +64,7 @@ export const DEFAULT_APPEARANCE: AppearanceValues = appearanceDocument.schema.pa
 
 export function lookFrom(values: AppearanceValues): Look {
   // Paseo 0.21.2 uses the base size for workspace titles, 13 for projects and sm for sections.
+  const byHost = sidebarMode(values) === "host";
   const native = values.textSize === "native";
   const text = typeof values.textSize === "number" ? values.textSize : 14;
   const small = native ? 12 : Math.max(9, text - 1);
@@ -86,9 +91,11 @@ export function lookFrom(values: AppearanceValues): Look {
     showIcons: values.showIcons,
     showProjectIcons: values.showIcons && values.showProjectIcons,
     showSearch: values.showSearch,
-    byHost: values.byHost,
+    byHost,
     otherName: values.otherName.trim() || "Other",
     showHostTags: values.showHostTags,
+    showProjectName: values.showProjectName,
+    grouping: sidebarMode(values) === "relation" ? "project" : values.grouping,
     showStatusDots: values.showStatusDots,
     runningIndicator: values.runningIndicator,
     runningColor: values.runningColor,
@@ -96,7 +103,7 @@ export function lookFrom(values: AppearanceValues): Look {
     trailing: values.rowTrailing ?? (values.showDiffStats ? "diff" : "none"),
     showBranch: values.showBranch,
     showLabels: values.showLabels,
-    showPinned: values.showPinned && !values.byHost,
+    showPinned: values.showPinned && !byHost,
     showRelations: values.showRelations,
     relationWidth: values.relationWidth,
     relationColor: values.relationColor,
@@ -112,6 +119,7 @@ export const useLook = () => useContext(LookContext);
 /** Actions the sidebar needs from the client context, which the view props do not carry. */
 export interface ViewActions {
   openAppearanceSettings(): void;
+  selectDefault?: () => Promise<void>;
   openSubagent?(workspaceId: string, parentAgentId: string, subagentId: string): void;
 }
 export const ViewActionsContext = createContext<ViewActions>({ openAppearanceSettings: () => {} });

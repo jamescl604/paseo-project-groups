@@ -2,10 +2,12 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import { createDaemonConnection } from "./server/daemon";
 import { createProjectActions } from "./server/remove-project";
 import { createProjectIconReader } from "./server/project-icon";
+import { openWorkspaceFolder } from "./server/open-folder";
 import { createWorkspaceActions } from "./server/workspace-actions";
 import {
   labelCatalogRpc,
   markWorkspaceRpc,
+  openWorkspaceFolderRpc,
   projectIconRpc,
   projectIdsRpc,
   providerSubagentsRpc,
@@ -28,6 +30,7 @@ export default function contribute(server: PluginServerContext) {
   const workspaces = createWorkspaceActions(daemon);
   server.handle(labelCatalogRpc, workspaces.labels);
   server.handle(providerSubagentsRpc, workspaces.subagents);
+  server.handle(openWorkspaceFolderRpc, openWorkspaceFolder);
   server.handle(markWorkspaceRpc, workspaces.mark);
   return daemon.close;
 }

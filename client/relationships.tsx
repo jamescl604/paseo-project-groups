@@ -21,7 +21,7 @@ import {
   type ReactNode,
 } from "react";
 import { Pressable, Text, View } from "react-native";
-import { useDecorations } from "./decor";
+import { DecorIcon, decorationColors, useDecorations } from "./decor";
 import { useT } from "./i18n";
 import { useLook, useViewActions } from "./look";
 import { compareWorkspaceTimes } from "./model";
@@ -269,29 +269,6 @@ function RelationAnchor({
   );
 }
 
-/** Small host badge beside a project name in multi-host mode, matching By project's HostTag. */
-function RelationHostTag({ label, theme }: { label: string; theme: PluginSidebarViewProps["theme"] }) {
-  const look = useLook();
-  return (
-    <Text
-      selectable={false}
-      numberOfLines={1}
-      style={{
-        flexShrink: 0,
-        maxWidth: 96,
-        color: theme.colors.foregroundMuted,
-        fontSize: Math.max(9, look.small - 1),
-        lineHeight: look.smallLine,
-        paddingHorizontal: 5,
-        borderRadius: 4,
-        borderWidth: 1,
-        borderColor: theme.colors.border,
-      }}
-    >
-      {label}
-    </Text>
-  );
-}
 
 const RELATION_ROW_GAP = 2;
 
@@ -373,7 +350,6 @@ function AgentRowContent({
   guides,
   treeStep,
   treeBase,
-  hostLabel,
 }: {
   agent: AgentRef;
   workspaceRef: WorkspaceRef;
@@ -386,7 +362,6 @@ function AgentRowContent({
   guides: readonly boolean[];
   treeStep: number;
   treeBase: number;
-  hostLabel?: string | null;
 }) {
   const look = useLook();
   const workspace = useWorkspace(workspaceRef, (item) => ({
@@ -405,7 +380,8 @@ function AgentRowContent({
   const theme = view.theme;
   const t = useT();
   const styles = useRowStyles(theme);
-  const workspaceColor = useDecorations().get("workspaces", workspaceRef.key).color;
+  const decoration = useDecorations().get("workspaces", workspaceRef.key);
+  const colors = decorationColors(decoration, theme);
 
   const singleRoot = (model.byWorkspace.get(workspaceRef.key)?.length ?? 0) === 1;
   // Single-agent workspaces follow the Branch title setting and custom workspace color like By project.
@@ -414,7 +390,7 @@ function AgentRowContent({
     agentTitle ??
     workspace?.title ??
     agent.id;
-  const nameColor = singleRoot ? workspaceColor : undefined;
+  const nameColor = colors.name;
   const active = isAgentSelected(sidebar, agent, singleRoot ? workspaceRef : undefined);
   // A workspace's only agent shows the workspace status, as By project does, which also counts
   // subagents working in that workspace's tabs.
@@ -426,7 +402,7 @@ function AgentRowContent({
   // the branch, then the labels.
   const branch = look.showBranch && workspace?.branch && workspace.branch !== title ? workspace.branch : null;
   const labels = look.showLabels && workspace ? workspace.labels : [];
-  const meta = branch !== null || labels.length > 0;
+  const meta = look.hostNames?.has(workspaceRef.hostId) || branch !== null || labels.length > 0;
   const showDiff = look.trailing === "diff" && ((workspace?.additions ?? 0) > 0 || (workspace?.deletions ?? 0) > 0);
   const showTimestamp = look.trailing === "timestamp" && !!workspace?.enteredAt;
   const highlighted = useIsAgentHighlighted(model, sidebar.activeAgentKey, sidebar.hoverStore, agent.key);
@@ -491,6 +467,9 @@ function AgentRowContent({
           }}
         >
           {look.showStatusDots ? <StatusDot inTree theme={theme} color={indicator} running={running} /> : null}
+          {look.showIcons && decoration.icon && (
+            <DecorIcon icon={decoration.icon} fallback={null} color={colors.icon ?? theme.colors.foregroundMuted} size={look.icon} />
+          )}
           <View style={{ flex: 1, minWidth: 0, gap: workspace?.project || meta ? 1 : 0 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 }}>
               <Text
@@ -513,16 +492,15 @@ function AgentRowContent({
                 <TimeAgo iso={workspace.enteredAt} style={[styles.detail, { flexShrink: 0 }]} />
               ) : null}
             </View>
-            {workspace?.project ? (
+            {meta ? <MetaLine hostId={workspaceRef.hostId} branch={branch} labels={labels} theme={theme} /> : null}
+            {look.showProjectName !== false && workspace?.project ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 4, minWidth: 0 }}>
                 {look.showIcons && <Icon name="Folder" size={Math.max(9, look.small - 1)} color={theme.colors.foregroundMuted} />}
                 <Text selectable={false} numberOfLines={2} style={[styles.detail, { flexShrink: 1, minWidth: 0 }]}>
                   {workspace.project}
                 </Text>
-                {hostLabel ? <RelationHostTag label={hostLabel} theme={theme} /> : null}
               </View>
             ) : null}
-            {meta ? <MetaLine hostId={workspaceRef.hostId} branch={branch} labels={labels} theme={theme} /> : null}
           </View>
         </Pressable>
       </View>
@@ -539,7 +517,6 @@ function AgentRow({
   guides,
   treeStep,
   treeBase,
-  hostLabel,
 }: {
   agent: AgentRef;
   indent: number;
@@ -549,7 +526,6 @@ function AgentRow({
   guides: readonly boolean[];
   treeStep: number;
   treeBase: number;
-  hostLabel?: (hostId: string) => string;
 }) {
   const info = useAgent(agent, (item) => ({
     title: item.title,
@@ -570,7 +546,6 @@ function AgentRow({
       guides={guides}
       treeStep={treeStep}
       treeBase={treeBase}
-      hostLabel={hostLabel ? hostLabel(info.workspace.hostId) : null}
     />
   );
 }
@@ -879,10 +854,8 @@ function compareAgentTitles(left: PluginAgentSnapshot, right: PluginAgentSnapsho
 
 export function RelationshipsList({
   sidebar,
-  hostLabel,
 }: {
   sidebar: RelationshipActions;
-  hostLabel?: (hostId: string) => string;
 }) {
   const { theme, layout } = sidebar.view;
   const styles = useRowStyles(theme);
@@ -913,7 +886,6 @@ export function RelationshipsList({
           guides={guides}
           treeStep={step}
           treeBase={base}
-          hostLabel={hostLabel}
         />
       ))}
     </View>

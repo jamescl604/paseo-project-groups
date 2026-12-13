@@ -1,9 +1,10 @@
-import { useSettings, type PluginSidebarViewProps } from "@getpaseo/plugin/client";
-import { Icon, Modal } from "@getpaseo/plugin/client/ui";
+import { useHosts, useProject, useProjects, useWorkspaces, type ProjectRef, useSettings, type PluginSidebarViewProps } from "@getpaseo/plugin/client";
+import { Icon, Modal, useToast } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Modal as NativeModal, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import {
   appearanceDocument,
+  type SidebarMode, sidebarMode, modeSettings,
   WORKSPACE_SORTS,
   WORKSPACE_TITLES,
   type AppearanceValues,
@@ -14,7 +15,8 @@ import { useLook, useViewActions } from "./look";
 import { useSettingsSaver } from "./save";
 
 type Theme = PluginSidebarViewProps["theme"];
-type Page = "root" | "sort" | "title" | "show";
+type FilterPage = "host" | "project" | "labels";
+type Page = FilterPage | "view" | "grouping" | "root" | "sort" | "title" | "show";
 type Anchor = { x: number; y: number; width: number; height: number };
 
 /** The app's display menu width. */
@@ -29,7 +31,7 @@ export function DisplayMenuButton({ view }: { view: PluginSidebarViewProps }) {
   const t = useT();
   const look = useLook();
   // Read here: the compact sheet renders outside the plugin's tree, where context falls back to its default.
-  const { openAppearanceSettings } = useViewActions();
+  const { openAppearanceSettings, selectDefault } = useViewActions();
   const triggerRef = useRef<View>(null);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const [open, setOpen] = useState(false);
@@ -61,15 +63,77 @@ export function DisplayMenuButton({ view }: { view: PluginSidebarViewProps }) {
       {open && compact ? (
         <Modal title={t("display.heading")} open onOpenChange={(next) => (next ? undefined : close())}>
           <Modal.Content contentContainerStyle={{ padding: 8, gap: 0 }}>
-            <DisplayMenu theme={view.theme} compact onClose={close} onOpenSettings={openAppearanceSettings} />
+            <DisplayMenu theme={view.theme} compact onClose={close} onOpenSettings={openAppearanceSettings} selectDefault={selectDefault} />
           </Modal.Content>
         </Modal>
       ) : null}
       {open && !compact && anchor ? (
         <Dropdown anchor={anchor} theme={view.theme} onClose={close}>
-          <DisplayMenu theme={view.theme} compact={false} onClose={close} onOpenSettings={openAppearanceSettings} />
+          <DisplayMenu theme={view.theme} compact={false} onClose={close} onOpenSettings={openAppearanceSettings} selectDefault={selectDefault} />
         </Dropdown>
       ) : null}
+    </>
+  );
+}
+
+export function ViewMenu({ view, mode, select }: {
+  view: PluginSidebarViewProps;
+  mode: SidebarMode;
+  select: (mode: SidebarMode) => void;
+}) {
+  const t = useT();
+  const look = useLook();
+  const { theme, layout } = view;
+  const trigger = useRef<View>(null);
+  const [anchor, setAnchor] = useState<Anchor | null>(null);
+  const close = () => setAnchor(null);
+  const labels = {
+    project: t("relation.projects"),
+    relation: t("relation.relationships"),
+    host: t("sidebar.hostView"),
+  };
+  const options = (["project", "relation", "host"] as const).map((key) => (
+    <Pressable key={key} accessibilityRole="button" accessibilityLabel={labels[key]}
+      accessibilityState={{ selected: key === mode }}
+      onPress={() => { close(); if (key !== mode) select(key); }}
+      style={({ pressed }) => ({
+        flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 10,
+        minHeight: layout.compact ? 44 : 34, borderRadius: 6,
+        backgroundColor: pressed || key === mode ? theme.colors.surface2 : undefined,
+      })}>
+      <Icon name={key === "host" ? "Server" : key === "project" ? "Folder" : "GitFork"}
+        size={15} color={theme.colors.foregroundMuted} />
+      <Text style={{ flex: 1, color: theme.colors.foreground, fontSize: 13 }}>{labels[key]}</Text>
+      {key === mode && <Icon name="Check" size={15} color={theme.colors.accent} />}
+    </Pressable>
+  ));
+  return (
+    <>
+      <Pressable ref={trigger} accessibilityRole="button" accessibilityLabel={t("sidebar.viewMenu")}
+        accessibilityValue={{ text: labels[mode] }} accessibilityState={{ expanded: !!anchor }}
+        onPress={() => {
+          const measure = trigger.current;
+          if (layout.compact || !measure?.measureInWindow) {
+            setAnchor({ x: 0, y: 0, width: MENU_WIDTH, height: 0 });
+          } else {
+            measure.measureInWindow((x, y, width, height) => setAnchor({ x, y, width, height }));
+          }
+        }}
+        style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1, marginRight: 4,
+          borderWidth: 1, borderColor: theme.colors.border, borderRadius: 6, paddingHorizontal: 9,
+          minHeight: layout.compact ? 36 : 28, backgroundColor: theme.colors.surface1 }}>
+        <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: look.small, color: theme.colors.foreground }}>
+          {labels[mode]}
+        </Text>
+        <Icon name="ChevronDown" size={look.small} color={theme.colors.foregroundMuted} />
+      </Pressable>
+      {anchor && (layout.compact ? (
+        <Modal title={t("sidebar.viewMenu")} open onOpenChange={(open) => { if (!open) close(); }}>
+          <Modal.Content contentContainerStyle={{ padding: 8, gap: 2 }}>{options}</Modal.Content>
+        </Modal>
+      ) : (
+        <Dropdown anchor={anchor} theme={theme} onClose={close}>{options}</Dropdown>
+      ))}
     </>
   );
 }
@@ -126,18 +190,65 @@ function Dropdown({
   );
 }
 
+const filterFields = { host: "hostFilter", project: "projectFilter", labels: "labelFilter" } as const;
+
+function ProjectFilterRow({ reference, host, ...row }: {
+  reference: ProjectRef; host?: string; checked: boolean; theme: Theme; compact: boolean; onPress: () => void;
+}) {
+  const name = useProject(reference, (item) => item.displayName) ?? reference.id;
+  return <Item {...row} icon="Folder" label={host ? `${name} · ${host}` : name} />;
+}
+
+// Query choices only while the filter page is open. Keep the list independent of active filters.
+function FilterChoices({ page, values, update, ...row }: {
+  page: FilterPage; values: AppearanceValues; update: (patch: Partial<AppearanceValues>) => void;
+  theme: Theme; compact: boolean;
+}) {
+  const t = useT();
+  const hosts = useHosts();
+  const projects = useProjects({ orderBy: "displayName" });
+  const labels = useWorkspaces({ groupBy: (item) => item.labels ?? [] });
+  const field = filterFields[page];
+  const selected = values[field];
+  const choice = (key: string) => ({
+    checked: selected.includes(key),
+    onPress: () => update({ [field]: selected.includes(key) ? selected.filter((id) => id !== key) : [...selected, key] }),
+  });
+  const all = page === "host" ? t("display.allHosts") : page === "project" ? t("display.allProjects") : t("display.allLabels");
+  return <>
+    <Item {...row} label={all} checked={!selected.length} onPress={() => update({ [field]: [] })} />
+    <Separator theme={row.theme} />
+    {page === "host" && hosts.map((host) => (
+      <Item key={host.serverId} {...row} {...choice(host.serverId)} label={host.label || host.serverId} icon="Server" />
+    ))}
+    {page === "project" && projects.map((project) => (
+      <ProjectFilterRow key={project.key} reference={project} {...row} {...choice(project.key)}
+        host={hosts.length > 1 ? hosts.find((host) => host.serverId === project.hostId)?.label : undefined} />
+    ))}
+    {page === "labels" && <>
+      {Array.from(new Set([...labels.map((group) => group.key), ...selected])).filter(Boolean).sort().map((label) => (
+        <Item key={label} {...row} {...choice(label)} label={label} icon="Tag" />
+      ))}
+      <Item {...row} {...choice("")} label={t("display.unlabelled")} icon="Circle" />
+    </>}
+  </>;
+}
+
 function DisplayMenu({
   theme,
   compact,
   onClose,
   onOpenSettings,
+  selectDefault,
 }: {
   theme: Theme;
   compact: boolean;
   onClose: () => void;
   onOpenSettings: () => void;
+  selectDefault?: () => Promise<void>;
 }) {
   const t = useT();
+  const toast = useToast();
   const settings = useSettings(appearanceDocument);
   const saver = useSettingsSaver(settings);
   const [page, setPage] = useState<Page>("root");
@@ -183,6 +294,34 @@ function DisplayMenu({
     />
   );
 
+  const mode = sidebarMode(values);
+  const modes = { project: t("relation.projects"), relation: t("relation.relationships"), host: t("sidebar.hostView") };
+  if (page === "view") {
+    return <>{back}
+      {(["project", "relation", "host"] as const).map((key) => (
+        <Item key={key} {...row} label={modes[key]} checked={mode === key}
+          onPress={() => { update(modeSettings(key)); onClose(); }} />
+      ))}
+      {selectDefault && <>
+        <Separator theme={theme} />
+        <Item {...row} label={t("display.defaultView")} onPress={() => {
+          onClose();
+          void selectDefault().catch(() => toast.error(t("display.switchError")));
+        }} />
+      </>}
+    </>;
+  }
+  if (page === "grouping") {
+    return <>{back}
+      {(["project", "status", "none"] as const).map((grouping) => (
+        <Item key={grouping} {...row} label={t(`display.${grouping}`)} checked={values.grouping === grouping}
+          onPress={() => { update({ grouping }); onClose(); }} />
+      ))}
+    </>;
+  }
+  if (page === "project" || page === "host" || page === "labels") {
+    return <>{back}<FilterChoices page={page} values={values} update={update} {...row} /></>;
+  }
   if (page === "sort") {
     return (
       <>
@@ -225,20 +364,11 @@ function DisplayMenu({
     return (
       <>
         {back}
-        <Item
-          {...row}
-          label={t("sidebar.byHost")}
-          icon="Server"
-          checked={values.byHost}
-          onPress={() => update({ byHost: !values.byHost })}
-        />
-        <Item
-          {...row}
-          label={t("settings.hostTags")}
-          icon="Tag"
-          checked={values.showHostTags}
-          onPress={() => update({ showHostTags: !values.showHostTags })}
-        />
+        <Item {...row} label={t("display.project")} icon="Folder"
+          checked={values.showProjectName ?? (mode === "relation" || values.grouping !== "project")}
+          onPress={() => update({ showProjectName: !(values.showProjectName ?? (mode === "relation" || values.grouping !== "project")) })} />
+        {mode !== "host" && <Item {...row} label={t("display.host")} icon="Server"
+          checked={values.showHostTags} onPress={() => update({ showHostTags: !values.showHostTags })} />}
         <Separator theme={theme} />
         <Item
           {...row}
@@ -274,6 +404,9 @@ function DisplayMenu({
   }
   return (
     <>
+      <Item {...row} label={t("display.view")} value={modes[mode]} onPress={() => setPage("view")} />
+      {mode !== "relation" && <Item {...row} label={t("display.grouping")}
+        value={t(`display.${values.grouping}`)} onPress={() => setPage("grouping")} />}
       <Item
         {...row}
         label={t("display.sort")}
@@ -287,6 +420,11 @@ function DisplayMenu({
         onPress={() => setPage("title")}
       />
       <Item {...row} label={t("display.show")} value="" onPress={() => setPage("show")} />
+      <Separator theme={theme} />
+      {(["host", "project", "labels"] as const).map((key) => (
+        <Item key={key} {...row} label={t(`display.${key}`)}
+          value={String(values[filterFields[key]].length || "")} onPress={() => setPage(key)} />
+      ))}
       <Separator theme={theme} />
       <Item
         {...row}

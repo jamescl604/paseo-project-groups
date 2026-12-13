@@ -4,14 +4,18 @@ This branch builds on [Project Groups 1.8.0](https://github.com/topar12/paseo-pr
 
 ## Using the sidebar
 
-- Search matches workspace names, titles, branches, labels, project names and hosts in both views. Clear the field to restore your folds.
-- Under **Project Groups Plus → Appearance**, turn search off, name the default group (initially **Other**) or enable **Group projects by host**. These preferences are per device. The default group automatically collects projects with no assignment.
-- In **Display → Show**, choose **Group projects by host** for the host hierarchy or **Host name tags** for labels alongside projects from multiple hosts. These switches share the preferences in Appearance.
-- **Appearance → Group and project icons** controls all group and project icons, including the default group’s folder. When off, folded status badges move to the right of the name. Your chosen icons and project folder preference are preserved.
-- **Appearance → Text size → Paseo default** uses the standard Paseo 0.21.2 sizes of 14 for workspace titles, 13 for projects and 12 for headings. Saved numeric sizes stay in effect until you select this preset.
-- Host view applies to **By project**. Pinned workspaces appear under their own projects. A project nested under a parent on another host appears on its own host. Switching back restores the original nesting. Groups are shared across hosts, including their names, colors and fold state.
+- Open the header dropdown to switch between **By project**, **By relation** and **By host**. The current view is saved per device. The folder-plus button creates a group.
+- Search matches workspace names, titles, branches, labels, project names and hosts in all three views. Clear the field to restore your folds.
+- Under **Project Groups Plus → Appearance**, turn search off, name the default group (initially **Other**) or change **Sidebar view**. These preferences are per device. The default group automatically collects projects with no assignment.
+- **Display → View** mirrors the header dropdown. Choose **By host** for a host heading above each tree. Where supported, the View menu also offers a shortcut to Paseo’s default sidebar.
+- **Grouping** controls what appears within By project or each host. **Project** keeps your custom groups and nesting, **Status** collects workspaces by activity, and **None** lists workspaces directly. By relation always follows agent relationships. Creating a group returns to Project grouping and clears active filters and search.
+- **Host**, **Project** and **Labels** filter the sidebar. Multiple choices within one filter match any selection. Across filters, rows must match each filter and the search text. **Clear filters** restores the full selection.
+- **Show → Host** places the host below workspace titles when projects span multiple machines. By host already identifies the machine in its heading. **Show → Project** controls project names on workspace rows.
+- The available labels come from workspace data. Other plugins’ native sidebar badges and their Show switches are unavailable in this custom view.
+- In **By host**, pinned workspaces appear under their own projects. A project nested under a parent on another host appears on its own host. Switching back restores the original nesting. Groups are shared across hosts, including their names, colors and fold state.
 - Right-click a project or workspace on desktop to open the plugin’s action dialog. The [sidebar SDK](https://paseo.sh/docs/plugins/sidebar-views.md) does not expose the built-in project and workspace menus. The existing action buttons remain available.
-- Open a group’s icon and color dialog. Choose **Icon color** or **Name color**, then select a swatch, enter six hex digits, open **Color wheel** or select **Match theme**. The latter follows the active accent. **Same as icon** re-links the name. Emoji retain their own colors.
+- In a workspace’s **⋯** menu, **Open in file manager** asks the plugin host’s desktop to open that workspace’s folder, including a linked worktree. If you are connected remotely, the window appears on the host. Other hosts and machines without a desktop can still use **Copy path**.
+- Open **Change icon and color** for a group, project or workspace. Choose **Icon color** or **Name color**, then select a swatch, enter six hex digits, open **Color wheel** or select **Match theme**. The latter follows the active accent. **Same as icon** re-links the name. Emoji retain their own colors.
 
 ## Updating from upstream
 

@@ -341,7 +341,7 @@ test("all-pinned project row places Pin icon in chevron slot, keeps title contai
     const pinIcon = pinSlot.find((node) => node.type === "Icon" && node.props.name === "Pin");
     assert.equal(pinIcon.props.size, expectedPinSize, `${layoutMode.label}: Pin icon size is Math.max(9, look.icon - 3)`);
 
-    // Verify slot ordering inside row: Pin slot -> project icon -> title container (name + HostTag).
+    // Verify slot ordering inside row: Pin slot -> project icon -> title container (name only).
     const directChildren = row.children.filter((child) => child && typeof child === "object");
     const pinSlotIndex = directChildren.indexOf(pinSlot);
     assert.notEqual(pinSlotIndex, -1, `${layoutMode.label}: Pin slot must be a direct child of the project row`);
@@ -374,8 +374,8 @@ test("all-pinned project row places Pin icon in chevron slot, keeps title contai
       .map((node) => textOf(node));
     assert.deepEqual(
       titleTexts,
-      ["pd-openweb", "MacBook"],
-      `${layoutMode.label}: title container holds only project name and HostTag without extra count`,
+      ["pd-openweb"],
+      `${layoutMode.label}: title container holds only project name without host or count`,
     );
 
     // Ensure Pin slot stays visible on both wide web and compact/touch (not inside RowActions.detail or opacity: 0).

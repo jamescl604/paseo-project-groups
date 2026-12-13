@@ -11,7 +11,7 @@ import { Icon, TextInput } from "@getpaseo/plugin/client/ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useDrag, useDragHandle, useDragSlot } from "./drag";
-import { DecorIcon, groupColors, useDecorations } from "./decor";
+import { DecorIcon, decorationColors, useDecorations } from "./decor";
 import { useT } from "./i18n";
 import { useLook, type Look } from "./look";
 import { LabelChip, labelKey, useLabelCatalog } from "./labels";
@@ -243,6 +243,7 @@ export function GroupHeader({
   slotPrefix = "",
   group,
   statusKeys,
+  matches,
   count,
   collapsed,
   renaming,
@@ -258,6 +259,7 @@ export function GroupHeader({
   group: ProjectGroup;
   /** Ref keys of the group's projects and their sub-projects. */
   statusKeys: readonly string[];
+  matches?: ReadonlyMap<string, string>;
   count: number;
   collapsed: boolean;
   renaming: boolean;
@@ -278,13 +280,13 @@ export function GroupHeader({
   const t = useT();
   const decorations = useDecorations();
   const decoration = decorations.get("groups", group.id);
-  const colors = groupColors(decoration, view.theme);
+  const colors = decorationColors(decoration, view.theme);
   const decorate = useCallback(() => {
     if (controller.recentlyDropped()) return;
     decorations.open({ kind: "groups", key: group.id, name: group.name });
   }, [controller, decorations, group.id, group.name]);
   const members = useMemo(() => new Set(statusKeys), [statusKeys]);
-  const inside = (item: PluginWorkspaceSnapshot) => members.has(item.project.key) && isListed(item, look);
+  const inside = (item: PluginWorkspaceSnapshot) => members.has(item.project.key) && (!matches || matches.has(item.ref.key)) && isListed(item, look);
   const status = useFoldedStatus(collapsed && look.showFoldedStatus ? inside : null);
   const holdsActive = useHoldsActive(view, collapsed ? inside : null);
 
@@ -394,27 +396,16 @@ export function GroupHeader({
   );
 }
 
-/** A small host name after a project name, so projects of different hosts can be told apart. */
-export function HostTag({ label, theme }: { label: string; theme: Theme }) {
+export function HostDetail({ label, theme }: { label: string; theme: Theme }) {
   const look = useLook();
+  const styles = useRowStyles(theme);
   return (
-    <Text
-      selectable={false}
-      numberOfLines={1}
-      style={{
-        flexShrink: 0,
-        maxWidth: 96,
-        color: theme.colors.foregroundMuted,
-        fontSize: Math.max(9, look.small - 1),
-        lineHeight: look.smallLine,
-        paddingHorizontal: 5,
-        borderRadius: 4,
-        borderWidth: 1,
-        borderColor: theme.colors.border,
-      }}
-    >
-      {label}
-    </Text>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 3, minWidth: 0, flexShrink: 1 }}>
+      {look.showIcons && <Icon name="Server" size={look.small} color={theme.colors.accent} />}
+      <Text selectable={false} numberOfLines={1} style={[styles.detail, { flexShrink: 1, color: theme.colors.accent }]}>
+        {label}
+      </Text>
+    </View>
   );
 }
 
@@ -426,6 +417,7 @@ export function UngroupedHeader({
   onToggle,
   hostId = null,
   hostLabel = null,
+  matches,
 }: {
   /** Ref keys of the projects in no group and their sub-projects. */
   projects: readonly string[];
@@ -436,6 +428,7 @@ export function UngroupedHeader({
   /** Set when Ungrouped is split by host: this section holds that host's projects. */
   hostId?: string | null;
   hostLabel?: string | null;
+  matches?: ReadonlyMap<string, string>;
 }) {
   const look = useLook();
   const styles = useRowStyles(view.theme);
@@ -449,7 +442,7 @@ export function UngroupedHeader({
     onToggle();
   }, [controller, onToggle]);
   const members = useMemo(() => new Set(projects), [projects]);
-  const inside = (item: PluginWorkspaceSnapshot) => members.has(item.project.key) && isListed(item, look);
+  const inside = (item: PluginWorkspaceSnapshot) => members.has(item.project.key) && (!matches || matches.has(item.ref.key)) && isListed(item, look);
   const status = useFoldedStatus(collapsed && look.showFoldedStatus ? inside : null);
   const holdsActive = useHoldsActive(view, collapsed ? inside : null);
   return (
@@ -730,7 +723,8 @@ export function WorkspaceRow({
   const styles = useRowStyles(view.theme);
   const hover = useHover(view.layout);
   const t = useT();
-  const nameColor = useDecorations().get("workspaces", reference.key).color;
+  const decoration = useDecorations().get("workspaces", reference.key);
+  const { icon: iconColor, name: nameColor } = decorationColors(decoration, view.theme);
   const workspace = useWorkspace(reference, (item) => ({
     title: (look.workspaceTitle === "branch" ? item.branch : null) ?? item.title ?? item.name,
     indicator: item.indicator,
@@ -747,7 +741,7 @@ export function WorkspaceRow({
   const project = showProject && workspace.project ? workspace.project : null;
   const branch = look.showBranch && workspace.branch && workspace.branch !== workspace.title ? workspace.branch : null;
   const labels = look.showLabels ? workspace.labels : [];
-  const hasMeta = Boolean(project || branch || labels.length);
+  const hasMeta = Boolean(look.hostNames?.has(reference.hostId) || project || branch || labels.length);
   const active = view.active.workspace?.key === reference.key && !(tabs?.expanded && tabs.selected);
   const color = indicatorColor(workspace.indicator, view.theme);
   const trailing =
@@ -780,6 +774,9 @@ export function WorkspaceRow({
       ]}
     >
       {look.showStatusDots ? <StatusDot theme={view.theme} color={color} running={workspace.indicator === "running"} /> : null}
+      {look.showIcons && decoration.icon && (
+        <DecorIcon icon={decoration.icon} fallback={null} color={iconColor ?? view.theme.colors.foregroundMuted} size={look.icon} />
+      )}
       <View style={{ flex: 1, minWidth: 0, paddingVertical: hasMeta ? 3 : 0 }}>
         <Text
           selectable={false}
@@ -855,8 +852,11 @@ export function MetaLine({
 }) {
   const look = useLook();
   const styles = useRowStyles(theme);
+  const host = look.hostNames?.get(hostId);
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 4, minWidth: 0, overflow: "hidden" }}>
+      {host && <HostDetail label={host} theme={theme} />}
+      {host && (project || branch || labels.length) ? <Text style={styles.detail}>·</Text> : null}
       {project ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 3, flexShrink: 1, minWidth: 0 }}>
           {look.showIcons && <Icon name="Folder" size={look.small} color={theme.colors.foregroundMuted} />}
@@ -941,7 +941,6 @@ export function ProjectBlock({
   onRename = NOOP,
   onCancelRename = NOOP,
   renderWorkspace,
-  hostLabel = null,
   children,
 }: {
   reference: ProjectRef;
@@ -968,7 +967,6 @@ export function ProjectBlock({
   onCancelRename?: () => void;
   renderWorkspace: (workspace: WorkspaceRef, indent: number, rowIndex?: number) => ReactNode;
   /** Host name shown after the project name when several hosts are connected; null hides it. */
-  hostLabel?: string | null;
   /** Sub-project blocks, hidden while folded. */
   children?: ReactNode;
 }) {
@@ -984,7 +982,7 @@ export function ProjectBlock({
   });
   const expandable = hasListedRows(workspaces.length, subProjects.length);
   const rolledUp = (item: PluginWorkspaceSnapshot) =>
-    (item.project.key === reference.key || subProjects.includes(item.project.key)) && isListed(item, look);
+    (item.project.key === reference.key || subProjects.includes(item.project.key)) && (!matches || matches.has(item.ref.key)) && isListed(item, look);
   const status = useFoldedStatus(collapsed && look.showFoldedStatus ? rolledUp : null);
   const holdsActive = useHoldsActive(view, collapsed ? rolledUp : null);
   // A sub-project sits where its parent's workspaces start.
@@ -1004,6 +1002,7 @@ export function ProjectBlock({
   const t = useT();
   const decorations = useDecorations();
   const decoration = decorations.get("projects", reference.key);
+  const colors = decorationColors(decoration, view.theme);
   const decorate = useCallback(() => {
     if (controller.recentlyDropped()) return;
     decorations.open({ kind: "projects", key: reference.key, name });
@@ -1076,7 +1075,7 @@ export function ProjectBlock({
                     <ProjectIcon
                       reference={reference}
                       icon={decoration.icon}
-                      color={decoration.color ?? muted}
+                      color={colors.icon ?? muted}
                       size={look.icon}
                     />
                   </Pressable>
@@ -1087,11 +1086,10 @@ export function ProjectBlock({
               <Text
                 selectable={false}
                 numberOfLines={1}
-                style={[nameText, decoration.color ? { color: decoration.color } : null]}
+                style={[nameText, colors.name ? { color: colors.name } : null]}
               >
                 {name}
               </Text>
-              {hostLabel ? <HostTag label={hostLabel} theme={view.theme} /> : null}
             </View>
             {!look.showIcons && <StatusBadge status={status} theme={view.theme} backdrop={false} />}
             <RowActions

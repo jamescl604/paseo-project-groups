@@ -1,3 +1,4 @@
+const { selectView } = require("./helpers/loader.cjs");
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const React = require("react");
@@ -163,20 +164,20 @@ test("pinned parent has one set of subagents and obeys collapse all on compact s
   assert.equal(buttons("Open Design UI").length, 1);
 });
 
-test("a folded workspace never hides tabs in the full tree or admits background helpers", (t) => {
+test("a folded workspace never hides tabs in the full tree or admits background helpers", async (t) => {
   const { fixture, ws, nested, first } = tabFixture({ unrelated: true });
   const harness = makeHarness({ ...fixture, collapsed: [`w:${ws.ref.key}`], activeAgent: nested.ref, activeWorkspace: ws.ref });
   const renderer = harness.mount();
   t.after(() => harness.unmount());
   const button = (label) => renderer.root.findByProps({ accessibilityLabel: label, accessibilityRole: "button" });
   assert.ok(!textOf(renderer.toJSON()).includes("Review UI"));
-  act(() => button("By relation").props.onPress());
+  await selectView(renderer, "By relation");
   assert.ok(!textOf(renderer.toJSON()).includes("Background helper"));
   assert.ok(button("Open Other conversation"));
   assert.equal(button("Open Review UI").props.accessibilityState.selected, true);
   act(() => { assert.ok(harness.fireKeyOnAgent(nested.ref.key, "p")); });
   assert.deepEqual(harness.openedAgents, [first.ref]);
-  act(() => button("By project").props.onPress());
+  await selectView(renderer, "By project");
   assert.ok(!textOf(renderer.toJSON()).includes("Review UI"));
   assert.ok(button("Show subagents in Workspace (3)"));
   assert.equal(harness.savedLayouts.length, 0);
@@ -321,7 +322,7 @@ test("keyboard jump unfolds a collapsed group and project and minimally scrolls 
   assert.ok(harness.scrollCalls.length >= 1, "jumping to a collapsed target scrolls to reveal it");
 });
 
-test("same-workspace tabs appear in both views without inflating cross-workspace counts", (t) => {
+test("same-workspace tabs appear in both views without inflating cross-workspace counts", async (t) => {
   const pGroups = ref("project", "host-a", "paseo-project-groups");
   const pCross = ref("project", "host-b", "cross-project");
   const wMain = ref("workspace", "host-a", "ws-1");
@@ -386,8 +387,7 @@ test("same-workspace tabs appear in both views without inflating cross-workspace
   assert.deepEqual(harness.openedAgents, [aCrossHostChild]);
 
   // The full tree shows both local and remote descendants.
-  const relToggle = renderer.root.findByProps({ accessibilityLabel: "按关系", accessibilityRole: "button" });
-  act(() => relToggle.props.onPress());
+  await selectView(renderer, "按关系");
   const relText = textOf(renderer.toJSON());
   assert.ok(relText.includes("同窗口子标签"), "running child is visible in the relation view");
   assert.ok(!relText.includes("同窗口孙标签"), "idle grandchild is hidden in the relation view");
@@ -467,8 +467,7 @@ test("By relation view displays clickable tree rows with full project names, no 
   const renderer = harness.mount();
   t.after(() => harness.unmount());
 
-  const relToggle = renderer.root.findByProps({ accessibilityLabel: "按关系", accessibilityRole: "button" });
-  act(() => relToggle.props.onPress());
+  await selectView(renderer, "按关系");
   harness.scrollCalls.length = 0;
 
   const treeText = textOf(renderer.toJSON());
@@ -504,8 +503,7 @@ test("By relation view shows workspace branch under row only when Branch display
   });
   const onRenderer = onHarness.mount();
   t.after(() => onRenderer && onHarness.unmount());
-  const onToggle = onRenderer.root.findByProps({ accessibilityLabel: "按关系", accessibilityRole: "button" });
-  act(() => onToggle.props.onPress());
+  await selectView(onRenderer, "按关系");
   const repRowOn = onRenderer.root.findByProps({ accessibilityLabel: "打开MOM报表", accessibilityRole: "button" });
   assert.ok(textOf(repRowOn).includes("feat/reports"), "branch should show under its row when showBranch is on");
 
@@ -518,13 +516,12 @@ test("By relation view shows workspace branch under row only when Branch display
   });
   const offRenderer = offHarness.mount();
   t.after(() => offRenderer && offHarness.unmount());
-  const offToggle = offRenderer.root.findByProps({ accessibilityLabel: "按关系", accessibilityRole: "button" });
-  act(() => offToggle.props.onPress());
+  await selectView(offRenderer, "按关系");
   const repRowOff = offRenderer.root.findByProps({ accessibilityLabel: "打开MOM报表", accessibilityRole: "button" });
   assert.ok(!textOf(repRowOff).includes("feat/reports"), "branch should be absent when showBranch is off");
 });
 
-test("By relation shows the branch and the labels on one meta line, like By project", (t) => {
+test("By relation shows the branch and the labels on one meta line, like By project", async (t) => {
   const data = sampleCrossProjectData();
   data.workspaces[1].labels = ["urgent"];
   const harness = makeHarness({
@@ -537,7 +534,7 @@ test("By relation shows the branch and the labels on one meta line, like By proj
   const renderer = harness.mount();
   t.after(() => harness.unmount());
   const { MetaLine } = harness.load("client/rows.tsx");
-  act(() => renderer.root.findByProps({ accessibilityLabel: "按关系", accessibilityRole: "button" }).props.onPress());
+  await selectView(renderer, "按关系");
 
   const row = renderer.root.findByProps({ accessibilityLabel: "打开MOM报表", accessibilityRole: "button" });
   const lines = row.findAllByType(MetaLine);
@@ -560,9 +557,7 @@ test("By relation view shows workspace labels only when Labels display setting i
   const shownRenderer = shownHarness.mount();
   t.after(() => shownHarness.unmount());
 
-  act(() => {
-    shownRenderer.root.findByProps({ accessibilityLabel: "按关系", accessibilityRole: "button" }).props.onPress();
-  });
+  await selectView(shownRenderer, "按关系");
   assert.ok(textOf(shownRenderer.toJSON()).includes("urgent"), "label chip shows in By relation when showLabels is true");
 
   const hiddenHarness = makeHarness({
@@ -575,13 +570,11 @@ test("By relation view shows workspace labels only when Labels display setting i
   const hiddenRenderer = hiddenHarness.mount();
   t.after(() => hiddenHarness.unmount());
 
-  act(() => {
-    hiddenRenderer.root.findByProps({ accessibilityLabel: "按关系", accessibilityRole: "button" }).props.onPress();
-  });
+  await selectView(hiddenRenderer, "按关系");
   assert.equal(textOf(hiddenRenderer.toJSON()).includes("urgent"), false, "label chip is hidden in By relation when showLabels is false");
 });
 
-test("By relation uses branch title for single-agent workspaces when Title is Branch and falls back when branch is null", (t) => {
+test("By relation uses branch title for single-agent workspaces when Title is Branch and falls back when branch is null", async (t) => {
   const data = sampleCrossProjectData();
   data.workspaces[3].branch = null;
   const wShared = ref("workspace", "host-a", "ws-shared");
@@ -615,8 +608,7 @@ test("By relation uses branch title for single-agent workspaces when Title is Br
   const renderer = harness.mount();
   t.after(() => harness.unmount());
 
-  const relToggle = renderer.root.findByProps({ accessibilityLabel: "按关系", accessibilityRole: "button" });
-  act(() => relToggle.props.onPress());
+  await selectView(renderer, "按关系");
 
   const treeText = textOf(renderer.toJSON());
   assert.ok(treeText.includes("feat/reports"), "single-agent workspace shows its branch");
@@ -628,7 +620,7 @@ test("By relation uses branch title for single-agent workspaces when Title is Br
   assert.ok(!treeText.includes("feat/shared"), "shared workspace does not replace agent titles with branch");
 });
 
-test("By relation status dots match By project: a workspace's only agent shows the workspace status", (t) => {
+test("By relation status dots match By project: a workspace's only agent shows the workspace status", async (t) => {
   const data = sampleCrossProjectData();
   // The agents look idle, but their workspaces carry Paseo's status (unread finish, needs input).
   const workspaces = data.workspaces.map((item) =>
@@ -639,7 +631,7 @@ test("By relation status dots match By project: a workspace's only agent shows t
   });
   const renderer = harness.mount();
   t.after(() => harness.unmount());
-  act(() => renderer.root.findByProps({ accessibilityLabel: "按关系", accessibilityRole: "button" }).props.onPress());
+  await selectView(renderer, "按关系");
 
   const dotColor = (label) => {
     const row = renderer.root.findByProps({ accessibilityLabel: label, accessibilityRole: "button" });
@@ -1914,7 +1906,7 @@ test("visible container folding all families still clears rails and gutterExtra 
   assert.equal(hookApi.gutterExtra, 0, "visible full fold clears gutterExtra synchronously");
 });
 
-test("in-workspace subagent tabs (including 2-level tabs) keep cross-workspace children linked to root and preserve highlight when tab is focused", (t) => {
+test("in-workspace subagent tabs (including 2-level tabs) keep cross-workspace children linked to root and preserve highlight when tab is focused", async (t) => {
   const load = createLoader();
   const model = load("client/relationship-model.ts");
 
@@ -2014,7 +2006,7 @@ test("in-workspace subagent tabs (including 2-level tabs) keep cross-workspace c
   assert.equal(railOverlay.findAllByProps({ testID: "rail-child-node" }).length, 2, "both tab-spawned workers render rail dots");
 
   // Switch to By relation: keep the direct parent even across workspace boundaries.
-  act(() => renderer.root.findByProps({ accessibilityLabel: "按关系", accessibilityRole: "button" }).props.onPress());
+  await selectView(renderer, "按关系");
   const mainRootRow = renderer.root.findByProps({ accessibilityLabel: "打开Main Root", accessibilityRole: "button" });
   const otherRootRow = renderer.root.findByProps({ accessibilityLabel: "打开Other Root", accessibilityRole: "button" });
   assert.equal(mainRootRow.props.accessibilityState.selected, false);

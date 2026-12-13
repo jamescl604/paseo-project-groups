@@ -8,14 +8,14 @@ import {
   type ProjectRef,
   type WorkspaceRef,
 } from "@getpaseo/plugin/client";
-import { Icon, Modal, TextInput, copyText, useToast } from "@getpaseo/plugin/client/ui";
+import { Icon, Modal, ScrollView, TextInput, copyText, useToast } from "@getpaseo/plugin/client/ui";
 import { useRef, useState, type ReactNode } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, Text, View, useWindowDimensions } from "react-native";
 import { useT } from "./i18n";
 import { useLook } from "./look";
 import { labelColors, labelKey, useLabelCatalog } from "./labels";
 import { groupOfProject, type Parents } from "./model";
-import { markWorkspaceRpc } from "../shared/rpc";
+import { markWorkspaceRpc, openWorkspaceFolderRpc } from "../shared/rpc";
 import type { ProjectGroup } from "../shared/settings";
 
 type Theme = PluginSidebarViewProps["theme"];
@@ -265,6 +265,8 @@ export function ProjectMenuDialog({
   const project = useProject(reference, (item) => ({ name: item.displayName, path: item.rootPath }));
   const name = project?.name ?? reference.id;
   const destination = useLook().otherName;
+  const [moving, setMoving] = useState(false);
+  const { height } = useWindowDimensions();
   // A sub-project is in no group, but it is not in Ungrouped either.
   const current = reference.key in parents ? undefined : groupOfProject(groups, reference.key);
   const copyPath = () => {
@@ -277,62 +279,93 @@ export function ProjectMenuDialog({
   };
   return (
     <Modal title={name} open onOpenChange={closeOnDismiss(onClose)}>
-      <Modal.Content contentContainerStyle={{ padding: 8, gap: 8 }}>
-        <MenuSection title={t("project.moveToGroup")} theme={theme}>
-          {groups.map((group) => (
-            <MenuRow
-              key={group.id}
-              label={group.name}
-              icon="Layers"
-              checked={current === group.id}
-              theme={theme}
-              onPress={() => onChooseGroup(group.id)}
-            />
-          ))}
-          <MenuRow
-            label={destination}
-            icon="CircleDashed"
-            checked={current === null}
-            theme={theme}
-            onPress={() => onChooseGroup(null)}
-          />
-        </MenuSection>
-        <ParentSection
-          reference={reference}
-          candidates={parentChoices}
-          parents={parents}
-          theme={theme}
-          onChoose={onChooseParent}
-          onUnnest={onUnnest}
-        />
-        <MenuSection title={t("project.actionsSection")} theme={theme}>
-          <MenuRow label={t("project.newWorkspaceItem")} icon="Plus" theme={theme} onPress={onNewWorkspace} />
-          {onOpenSettings ? (
-            <MenuRow label={t("project.openSettings")} icon="Settings" theme={theme} onPress={onOpenSettings} />
-          ) : null}
-          <MenuRow
-            label={t("project.rename")}
-            icon="Pencil"
-            theme={theme}
-            onPress={() => onRename(name)}
-            disabled={rename !== "available" || !project}
-          />
-          {rename === "otherHost" ? <MenuHint text={t("project.renameOtherHost")} theme={theme} /> : null}
-          <MenuRow
-            label={t("project.decorateItem")}
-            icon="Palette"
-            theme={theme}
-            onPress={() => onDecorate(name)}
-          />
-          <MenuRow
-            label={t("project.copyPath")}
-            icon="Copy"
-            theme={theme}
-            onPress={copyPath}
-            disabled={!project}
-          />
-          <MenuRow label={t("project.remove")} icon="Trash2" theme={theme} onPress={onRemove} danger />
-        </MenuSection>
+      <Modal.Content scrollable={false} contentContainerStyle={{ padding: 8, gap: 8 }}>
+        <View accessibilityRole="tablist" style={{ flexDirection: "row", padding: 3, gap: 4,
+          borderRadius: 9, backgroundColor: theme.colors.surface1 }}>
+          {[false, true].map((move) => {
+            const selected = moving === move;
+            const label = t(move ? "project.moveTab" : "project.actionsSection");
+            return (
+              <Pressable key={label} accessibilityRole="tab" accessibilityLabel={label}
+                accessibilityState={{ selected }} aria-selected={selected} onPress={() => setMoving(move)}
+                style={({ pressed }) => ({
+                  flex: 1, minHeight: 38, alignItems: "center", justifyContent: "center",
+                  borderRadius: 6, backgroundColor: selected || pressed ? theme.colors.surface2 : undefined,
+                })}>
+                <Text style={{ fontSize: 13, fontWeight: selected ? "600" : "400",
+                  color: selected ? theme.colors.foreground : theme.colors.foregroundMuted }}>
+                  {label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        {/* Keep tabs visible and start each list at the top on every switch. */}
+        <ScrollView key={moving ? "move" : "actions"}
+          style={{ flexGrow: 0, flexShrink: 1, maxHeight: Math.min(420, height * 0.55) }}
+          contentContainerStyle={{ gap: moving ? 8 : 2 }}>
+          {moving ? (
+            <>
+              <MenuSection title={t("project.moveToGroup")} theme={theme}>
+                {groups.map((group) => (
+                  <MenuRow
+                    key={group.id}
+                    label={group.name}
+                    icon="Layers"
+                    checked={current === group.id}
+                    theme={theme}
+                    onPress={() => onChooseGroup(group.id)}
+                  />
+                ))}
+                <MenuRow
+                  label={destination}
+                  icon="Folder"
+                  checked={current === null}
+                  theme={theme}
+                  onPress={() => onChooseGroup(null)}
+                />
+              </MenuSection>
+              <ParentSection
+                reference={reference}
+                candidates={parentChoices}
+                parents={parents}
+                theme={theme}
+                onChoose={onChooseParent}
+                onUnnest={onUnnest}
+              />
+            </>
+          ) : (
+            <>
+              <MenuRow label={t("project.newWorkspaceItem")} icon="Plus" theme={theme} onPress={onNewWorkspace} />
+              {onOpenSettings ? (
+                <MenuRow label={t("project.openSettings")} icon="Settings" theme={theme} onPress={onOpenSettings} />
+              ) : null}
+              <MenuRow
+                label={t("project.rename")}
+                icon="Pencil"
+                theme={theme}
+                onPress={() => onRename(name)}
+                disabled={rename !== "available" || !project}
+              />
+              {rename === "otherHost" ? <MenuHint text={t("project.renameOtherHost")} theme={theme} /> : null}
+              <MenuRow
+                label={t("project.decorateItem")}
+                icon="Palette"
+                theme={theme}
+                onPress={() => onDecorate(name)}
+              />
+              <MenuRow
+                label={t("project.copyPath")}
+                icon="Copy"
+                theme={theme}
+                onPress={copyPath}
+                disabled={!project}
+              />
+              <View style={{ height: 1, backgroundColor: theme.colors.border, margin: 6 }} />
+              <MenuRow label={t("project.remove")} icon="Trash2" theme={theme} onPress={onRemove} danger />
+            </>
+          )}
+        </ScrollView>
       </Modal.Content>
     </Modal>
   );
@@ -416,6 +449,7 @@ export function WorkspaceMenuDialog({
   }));
   const [step, setStep] = useState<"menu" | "rename" | "archive" | "labels">("menu");
   const mark = useRpc(markWorkspaceRpc);
+  const openFolder = useRpc(openWorkspaceFolderRpc);
   const [initialName, setInitialName] = useState("");
   const draftName = useRef("");
   const [busy, setBusy] = useState(false);
@@ -579,7 +613,7 @@ export function WorkspaceMenuDialog({
           />
         ) : null}
         <MenuRow
-          label={t("workspace.color")}
+          label={t("project.decorateItem")}
           icon="Palette"
           theme={theme}
           onPress={() => onDecorate(workspace.title)}
@@ -598,6 +632,23 @@ export function WorkspaceMenuDialog({
           }
         />
         <MenuRow label={t("workspace.labels")} icon="Tag" theme={theme} onPress={() => setStep("labels")} />
+        <MenuRow
+          label={t("workspace.openFolder")}
+          icon="FolderOpen"
+          theme={theme}
+          disabled={busy || !workspace.directory}
+          onPress={() =>
+            void run(
+              async () => {
+                const { result } = await openFolder({ hostId: reference.hostId, workspaceId: reference.id });
+                if (result === "otherHost") throw new Error(t("workspace.markOtherHost"));
+                if (result !== "requested") throw new Error(t("workspace.folderUnavailable"));
+              },
+              t("workspace.folderRequested"),
+              t("workspace.folderFailed"),
+            )
+          }
+        />
         <MenuRow
           label={t("workspace.copyPath")}
           icon="Copy"

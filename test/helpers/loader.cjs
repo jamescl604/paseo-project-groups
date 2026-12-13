@@ -265,6 +265,7 @@ function makeHarness({
   parents = {},
   collapsed = [],
   appearance = {},
+  decorations = { groups: {}, projects: {}, workspaces: {} },
   activeAgent = null,
   activeWorkspace = null,
   rpc = {},
@@ -285,6 +286,7 @@ function makeHarness({
   let groupsRevision = 1;
   let currentCollapsed = [...collapsed];
   let layoutRevision = 1;
+  let appearanceRevision = 1;
   let listener = null;
 
   const projectMap = new Map(projects.map((p) => [p.ref.key, p]));
@@ -344,9 +346,14 @@ function makeHarness({
         });
       }
       if (doc.id === "decorations") {
-        return readySettings("d1", { groups: {}, projects: {}, workspaces: {} });
+        return readySettings("d1", decorations);
       }
-      return readySettings("a1", doc.schema.parse(appearance));
+      return readySettings(`a${appearanceRevision}`, doc.schema.parse(appearance), async (next) => {
+        appearance = next;
+        appearanceRevision++;
+        listener?.();
+        return true;
+      });
     },
     useHosts: () => [
       { serverId: "host-a", label: "MacBook", status: "online" },
@@ -486,7 +493,15 @@ function makeHarness({
   };
 }
 
+async function selectView(renderer, label) {
+  const button = (accessibilityLabel) =>
+    renderer.root.findByProps({ accessibilityRole: "button", accessibilityLabel });
+  act(() => button(label.startsWith("按") ? "侧边栏视图" : "Sidebar view").props.onPress());
+  await act(async () => button(label).props.onPress());
+}
+
 module.exports = {
+  selectView,
   theme,
   ref,
   plain,

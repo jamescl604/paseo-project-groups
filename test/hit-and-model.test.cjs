@@ -315,7 +315,19 @@ test("R8: picking a project's current group in its menu does not move it to the 
       node.props.onPress();
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
+  const tab = (accessibilityLabel) => renderer.root.findByProps({ accessibilityLabel, accessibilityRole: "tab" });
+  const hasButton = (accessibilityLabel) =>
+    renderer.root.findAllByProps({ accessibilityLabel, accessibilityRole: "button" }).length > 0;
   await press(openMenu("Alpha"));
+  assert.equal(tab("Actions").props["aria-selected"], true);
+  assert.ok(hasButton("New workspace") && hasButton("Copy path") && hasButton("Remove project"));
+  assert.equal(hasButton("Work"), false);
+  await press(tab("Move"));
+  assert.equal(hasButton("Remove project"), false);
+  await press(tab("Actions"));
+  assert.equal(hasButton("Work"), false);
+  assert.equal(harness.savedGroups.length, 0);
+  await press(tab("Move"));
   const workOption = renderer.root.findByProps({ accessibilityLabel: "Work", accessibilityRole: "button" });
   assert.equal(workOption.props.accessibilityState.selected, true);
   await press(workOption);
@@ -323,12 +335,16 @@ test("R8: picking a project's current group in its menu does not move it to the 
 
   // Picking a different group ("Side") moves Alpha there.
   await press(openMenu("Alpha"));
+  assert.equal(tab("Actions").props["aria-selected"], true);
+  await press(tab("Move"));
   await press(renderer.root.findByProps({ accessibilityLabel: "Side", accessibilityRole: "button" }));
   assert.equal(harness.savedGroups.length, 1);
   assert.deepEqual(harness.savedGroups[0].groups.find((g) => g.id === "g2").projects, [p1.key]);
 
   // Picking a group for a sub-project ("Sub") unnests it into that group even though its parent was there.
   await press(openMenu("Sub"));
+  await press(tab("Move"));
+  assert.ok(hasButton("Back to top level"));
   await press(renderer.root.findByProps({ accessibilityLabel: "Work", accessibilityRole: "button" }));
   assert.equal(harness.savedGroups.length, 2);
   assert.equal(harness.savedGroups[1].parents[pSub.key], undefined);

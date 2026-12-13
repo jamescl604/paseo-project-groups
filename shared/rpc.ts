@@ -70,6 +70,13 @@ export const labelCatalogRpc = defineRpc({
   output: z.object({ labels: z.array(z.object({ name: z.string(), color: z.string() })).nullable() }),
 });
 
+// Resolve the directory from Paseo on the host. Never accept a launcher path from the client.
+export const openWorkspaceFolderRpc = defineRpc({
+  name: "workspace.folder",
+  input: z.object({ hostId: z.string().min(1), workspaceId: z.string().min(1) }).strict(),
+  output: z.object({ result: z.enum(["requested", "otherHost", "unavailable"]) }),
+});
+
 /** Mark as read clears a workspace's attention; mark as unread sets it again. */
 export const markWorkspaceRpc = defineRpc({
   name: "workspace.mark",

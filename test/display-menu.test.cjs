@@ -19,10 +19,12 @@ function loadMenu(values) {
   const opened = [];
   const load = createLoader({
     "@getpaseo/plugin/client": {
+      useHosts: () => [{ serverId: "a", label: "Home" }, { serverId: "b", label: "Work" }],
+      useWorkspaces: () => [{ key: "Bug" }],
       useSettings: (doc) => ({
         status: "ready",
-        revision: "r1",
-        values: { ...doc.schema.parse({}), ...DEFAULTS, ...values },
+        revision: "r" + saved.length,
+        values: saved.at(-1) ?? { ...doc.schema.parse({}), ...DEFAULTS, ...values },
         saving: false,
         saveError: null,
         save: async (next) => {
@@ -44,7 +46,7 @@ function loadMenu(values) {
 async function openMenu({ compact = true, values = {} } = {}) {
   const menu = loadMenu(values);
   const view = { theme, layout: { compact, platform: "web" } };
-  const actions = { openAppearanceSettings: () => menu.opened.push("appearance") };
+  const actions = { selectDefault: async () => menu.opened.push("default"), openAppearanceSettings: () => menu.opened.push("appearance") };
   let renderer;
   await act(() => {
     renderer = create(
@@ -76,22 +78,26 @@ test("the root lists the app's display choices, then Settings…", async (t) => 
   const { renderer } = await openMenu();
   t.after(() => act(() => renderer.unmount()));
   assert.deepEqual(labels(renderer).slice(1), [
+    "display.view",
+    "display.grouping",
     "display.sort",
     "display.title",
     "display.show",
+    "display.host",
+    "display.project",
+    "display.labels",
     "display.showBackground",
     "display.settings",
   ]);
   assert.equal(item(renderer, "display.showBackground").props["aria-checked"], false);
 });
 
-test("desktop Show reflects saved host choices and can disable grouping independently", async (t) => {
+test("desktop View owns host hierarchy independently of Show", async (t) => {
   const { renderer, press, saved } = await openMenu({ compact: false, values: { byHost: true, showHostTags: false } });
   t.after(() => act(() => renderer.unmount()));
-  await press("display.show");
-  assert.equal(item(renderer, "sidebar.byHost").props["aria-checked"], true);
-  assert.equal(item(renderer, "settings.hostTags").props["aria-checked"], false);
-  await press("sidebar.byHost");
+  await press("display.view");
+  assert.equal(item(renderer, "sidebar.hostView").props["aria-checked"], true);
+  await press("relation.projects");
   assert.equal(saved.at(-1).byHost, false);
   assert.equal(saved.at(-1).showHostTags, false);
 });
@@ -109,9 +115,9 @@ test("Show toggles stay open and build on each other", async (t) => {
   const { renderer, press, saved } = await openMenu();
   t.after(() => act(() => renderer.unmount()));
   await press("display.show");
-  await press("sidebar.byHost");
-  await press("settings.hostTags");
-  assert.equal(saved.at(-1).byHost, true);
+  await press("display.project");
+  await press("display.host");
+  assert.equal(saved.at(-1).showProjectName, true);
   assert.equal(saved.at(-1).showHostTags, false);
   await press("display.branch");
   await press("display.labels");
@@ -159,4 +165,29 @@ test("compact layouts get a sheet, wide ones a dropdown under the button", async
   // Right edges line up: 400 + 24 - 232. Just under the button: 100 + 24 + 4.
   assert.equal(surface.props.style.left, 192);
   assert.equal(surface.props.style.top, 128);
+});
+
+test("View can return to Paseo and relation hides the grouping choice", async (t) => {
+  const { renderer, press, opened } = await openMenu({ values: { sidebarView: "relation" } });
+  t.after(() => act(() => renderer.unmount()));
+  assert.ok(!labels(renderer).includes("display.grouping"));
+  await press("display.view");
+  await press("display.defaultView");
+  assert.deepEqual(opened, ["default"]);
+});
+
+test("Host and Labels allow multiple choices and resetting each filter", async (t) => {
+  const { renderer, press, saved } = await openMenu();
+  t.after(() => act(() => renderer.unmount()));
+  await press("display.host");
+  await press("Home");
+  await press("Work");
+  assert.deepEqual([...saved.at(-1).hostFilter], ["a", "b"]);
+  await press("display.allHosts");
+  assert.equal(saved.at(-1).hostFilter.length, 0);
+  await press("display.host");
+  await press("display.labels");
+  await press("Bug");
+  await press("display.unlabelled");
+  assert.deepEqual([...saved.at(-1).labelFilter], ["Bug", ""]);
 });

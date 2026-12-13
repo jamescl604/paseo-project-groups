@@ -62,11 +62,19 @@ export const appearanceDocument = defineSettings({
     boldGroupNames: z.boolean().default(true),
     showIcons: z.boolean().default(true),
     showProjectIcons: z.boolean().default(true),
-    /** With several hosts connected, a host name tag after each project in a group. */
     showSearch: z.boolean().default(true),
+    /** Older devices saved only the host grouping switch. */
     byHost: z.boolean().default(false),
+    sidebarView: z.enum(["project", "relation", "host"]).optional(),
     otherName: z.string().max(60).default("Other"),
+    /** Keep the original preference key for workspace host details. */
     showHostTags: z.boolean().default(true),
+    showProjectName: z.boolean().optional(),
+    grouping: z.enum(["project", "status", "none"]).default("project"),
+    hostFilter: z.array(z.string()).default([]),
+    projectFilter: z.array(z.string()).default([]),
+    /** Empty arrays include everything. The empty string selects unlabelled workspaces. */
+    labelFilter: z.array(z.string()).default([]),
     showStatusDots: z.boolean().default(true),
     /** What a running workspace shows, in its row and on a folded row's icon. */
     runningIndicator: z.enum(RUNNING_INDICATORS).default("spinner"),
@@ -102,6 +110,14 @@ export const appearanceDocument = defineSettings({
 });
 
 export type AppearanceValues = z.infer<typeof appearanceDocument.schema>;
+export type SidebarMode = NonNullable<AppearanceValues["sidebarView"]>;
+export function sidebarMode(values: AppearanceValues): SidebarMode {
+  return values.sidebarView ?? (values.byHost ? "host" : "project");
+}
+export function modeSettings(sidebarView: SidebarMode) {
+  return { sidebarView, byHost: sidebarView === "host" };
+}
+
 export type WorkspaceSort = (typeof WORKSPACE_SORTS)[number];
 export type WorkspaceTitle = (typeof WORKSPACE_TITLES)[number];
 export type RowTrailing = (typeof ROW_TRAILINGS)[number];
@@ -117,7 +133,7 @@ export const decorationSchema = z.object({
   // Keep the legacy color field hex-only for older clients.
   matchAccent: z.boolean().optional(),
   nameColor: z.union([z.literal("accent"), z.string().regex(/^#[0-9a-f]{6}$/i)]).optional(),
-  /** `lucide:<IconName>` or `emoji:<text>`. Projects and groups only. */
+  /** `lucide:<IconName>` or `emoji:<text>`. Used by groups, projects and workspaces. */
   icon: z.string().max(64).nullable().default(null),
 });
 

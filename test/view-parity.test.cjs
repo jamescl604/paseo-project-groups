@@ -1,3 +1,4 @@
+const { selectView } = require("./helpers/loader.cjs");
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const React = require("react");
@@ -104,14 +105,10 @@ function mountFixture(t, appearance = {}, { byRelation = false } = {}) {
     workspaces: data.workspaces,
     agents: data.agents,
     groups: data.groups,
-    appearance,
+    appearance: byRelation ? { ...appearance, sidebarView: "relation" } : appearance,
   });
   const renderer = harness.mount();
   t.after(() => harness.unmount());
-  if (byRelation) {
-    const toggle = renderer.root.findByProps({ accessibilityLabel: "By relation", accessibilityRole: "button" });
-    act(() => toggle.props.onPress());
-  }
   return { harness, renderer };
 }
 
@@ -316,15 +313,10 @@ test("both modes render TimeAgo when rowTrailing is timestamp", (t) => {
       workspaces: data.workspaces,
       agents: data.agents,
       groups: data.groups,
-      appearance: { rowTrailing: "timestamp" },
+      appearance: { rowTrailing: "timestamp", sidebarView: byRelation ? "relation" : "project" },
     });
     const renderer = harness.mount();
     t.after(() => harness.unmount());
-    if (byRelation) {
-      act(() =>
-        renderer.root.findByProps({ accessibilityLabel: "By relation", accessibilityRole: "button" }).props.onPress(),
-      );
-    }
     return { harness, renderer };
   };
 
@@ -410,7 +402,7 @@ test("By relation matches By project for custom workspace text color, openWithSt
           };
         }
         return {
-          status: "ready", revision: "a1", values: doc.schema.parse({ showHostTags: true }),
+          status: "ready", revision: "a1", values: doc.schema.parse({ showHostTags: true, sidebarView: "relation" }),
           saving: false, saveError: null, save: async () => true, reset: async () => true, reload: async () => {},
         };
       },
@@ -488,10 +480,6 @@ test("By relation matches By project for custom workspace text color, openWithSt
   });
   t.after(() => act(() => renderer.unmount()));
 
-  // Switch to By relation mode.
-  act(() =>
-    renderer.root.findByProps({ accessibilityLabel: "By relation", accessibilityRole: "button" }).props.onPress(),
-  );
 
   // 1) openWithStatus accessibility label matches By project.
   const alphaRow = renderer.root.findByProps({
@@ -512,7 +500,7 @@ test("By relation matches By project for custom workspace text color, openWithSt
 
 /** The toolbar's children after the By project / By relation switch, as [kind, outer width]. */
 function toolbarTail(renderer, iconSize) {
-  const relationButton = renderer.root.findByProps({ accessibilityLabel: "By relation", accessibilityRole: "button" });
+  const relationButton = renderer.root.findByProps({ accessibilityLabel: "Sidebar view", accessibilityRole: "button" });
   const modeSwitch = relationButton.parent;
   const toolbar = modeSwitch.parent;
   const children = toolbar.children.filter((child) => typeof child === "object");
@@ -525,7 +513,7 @@ function toolbarTail(renderer, iconSize) {
   });
 }
 
-test("the By project / By relation switch stays put: By relation keeps an empty slot as wide as Collapse all", (t) => {
+test("the By project / By relation switch stays put: By relation keeps an empty slot as wide as Collapse all", async (t) => {
   const { harness, renderer } = mountFixture(t);
   const { DEFAULT_APPEARANCE, lookFrom } = harness.load("client/look.tsx");
   const iconSize = lookFrom(DEFAULT_APPEARANCE).icon;
@@ -533,14 +521,12 @@ test("the By project / By relation switch stays put: By relation keeps an empty 
   const [fold] = toolbarTail(renderer, iconSize);
   assert.equal(fold[0], "Collapse all");
 
-  act(() =>
-    renderer.root.findByProps({ accessibilityLabel: "By relation", accessibilityRole: "button" }).props.onPress(),
-  );
+  await selectView(renderer, "By relation");
   const [slot] = toolbarTail(renderer, iconSize);
   assert.equal(slot[0], "View", "By relation shows an empty slot where Collapse all was");
   assert.equal(slot[1], fold[1], "the empty slot is as wide as the Collapse all button");
   const slotNode = renderer.root
-    .findByProps({ accessibilityLabel: "By relation", accessibilityRole: "button" })
+    .findByProps({ accessibilityLabel: "Sidebar view", accessibilityRole: "button" })
     .parent.parent.children.filter((child) => typeof child === "object")
     .find((child) => child.type === "View" && flattenStyle(child.props.style).width === slot[1]);
   assert.equal(slotNode.props.pointerEvents, "none", "the empty slot takes no presses");
@@ -588,14 +574,14 @@ test("line width and color reach both the project rail and the relation tree", a
     assert.ok(styles(rail).some((s) => s.width === width && s.backgroundColor === withAlpha(color, 0.9)));
     const badge = renderer.root.findByProps({ accessibilityLabel: "2 child agents" });
     assert.equal(badge.findByType("Icon").props.color, withAlpha(color, 0.85));
-    act(() => renderer.root.findByProps({ accessibilityLabel: "By relation" }).props.onPress());
+    await selectView(renderer, "By relation");
     assert.ok(styles(renderer.root).some((s) => s.borderBottomLeftRadius && s.borderColor === color &&
       s.borderLeftWidth === width && s.borderBottomWidth === width));
   }
 });
 
 for (const byRelation of [false, true]) {
-  test("sidebar search filters titles, branches, labels, projects and hosts, relation=" + byRelation, (t) => {
+  test("sidebar search filters titles, branches, labels, projects and hosts, relation=" + byRelation, async (t) => {
     const { renderer } = mountFixture(t, {}, { byRelation });
     const search = (text) => act(() => renderer.root.findByProps({ accessibilityLabel: "Search sidebar" }).props.onChangeText(text));
     for (const term of ["urgent", "feat/zeta", "ZETA TASK"]) {
@@ -664,7 +650,7 @@ test("desktop project and workspace context actions suppress the browser menu", 
 
 test("group color controls persist independent hex and theme values", (t) => {
   const load = createLoader();
-  const { DecorateDialog, groupColors, wheelColor } = load("client/decor.tsx");
+  const { DecorateDialog, decorationColors, wheelColor } = load("client/decor.tsx");
   const { decorationSchema } = load("shared/settings.ts");
   let saved, renderer;
   act(() => { renderer = create(React.createElement(DecorateDialog, {
@@ -681,9 +667,9 @@ test("group color controls persist independent hex and theme values", (t) => {
   act(() => renderer.root.findByProps({ accessibilityRole: "checkbox" }).props.onPress());
   act(() => done().props.onPress());
   assert.equal(saved.color, "#12AB34");
-  assert.equal(groupColors(saved, theme).name, theme.colors.accent);
-  assert.equal(groupColors(saved, { colors: { accent: "#FFA000" } }).name, "#FFA000");
-  assert.equal(groupColors(saved, theme).icon, "#12AB34");
+  assert.equal(decorationColors(saved, theme).name, theme.colors.accent);
+  assert.equal(decorationColors(saved, { colors: { accent: "#FFA000" } }).name, "#FFA000");
+  assert.equal(decorationColors(saved, theme).icon, "#12AB34");
   const wheel = renderer.root.findAllByType("Pressable").find((node) => textOf(node) === "Color wheel");
   act(() => wheel.props.onPress());
   act(() => renderer.root.findByProps({ accessibilityLabel: "Color wheel" }).props.onPress({
@@ -695,4 +681,105 @@ test("group color controls persist independent hex and theme values", (t) => {
   assert.equal(wheelColor(0, 1, 1), "#FF0000");
   assert.equal(wheelColor(1 / 3, 1, 1), "#00FF00");
   assert.equal(wheelColor(0, 0, 1), "#FFFFFF");
+});
+
+for (const compact of [false, true]) {
+  test("icon-only create and view picker preserve search and workspace status, compact=" + compact, async (t) => {
+    const data = parityFixture();
+    const workspace = data.workspaces.find((item) => item.title === "Zeta task");
+    const harness = makeHarness({
+      ...data, locale: "en", compact, appearance: { byHost: true },
+      decorations: { projects: {}, groups: {}, workspaces: {
+        [workspace.ref.key]: { color: "#FF8833", icon: "lucide:Rocket", nameColor: "accent" },
+      } },
+    });
+    const renderer = harness.mount();
+    t.after(() => harness.unmount());
+    const byLabel = (accessibilityLabel) => renderer.root.findByProps({ accessibilityLabel, accessibilityRole: "button" });
+    assert.equal(textOf(byLabel("New group")), "");
+    assert.equal(byLabel("New group").findByType("Icon").props.name, "FolderPlus");
+    assert.equal(byLabel("Sidebar view").props.accessibilityValue.text, "By host");
+    act(() => renderer.root.findByProps({ accessibilityLabel: "Search sidebar" }).props.onChangeText("Zeta task"));
+    for (const mode of ["By relation", "By project", "By host"]) {
+      await selectView(renderer, mode);
+      assert.equal(byLabel("Sidebar view").props.accessibilityValue.text, mode);
+      assert.equal(byLabel("Sidebar view").props.accessibilityState.expanded, false);
+      assert.deepEqual(workspaceRowTitles(renderer), ["Zeta task"]);
+      const row = byLabel("Open Zeta task");
+      assert.equal(row.findByProps({ name: "Rocket" }).props.color, "#FF8833");
+      assert.ok(row.findByType(harness.load("client/rows.tsx").StatusDot));
+      const title = row.findAllByType("Text").find((n) => n.props.children === "Zeta task");
+      assert.equal(flattenStyle(title.props.style).color, theme.colors.accent);
+    }
+    assert.ok(byLabel("MacBook"));
+  });
+}
+
+for (const kind of ["projects", "workspaces"]) {
+  test(kind + " share searchable icons, emoji and separate color controls", (t) => {
+    const load = createLoader();
+    const { DecorateDialog } = load("client/decor.tsx");
+    let saved, renderer;
+    act(() => { renderer = create(React.createElement(DecorateDialog, {
+      theme, target: { kind, name: "App", key: "demo" }, initial: { color: null, icon: null },
+      onSave: (value) => { saved = value; }, onClose() {},
+    })); });
+    t.after(() => act(() => renderer.unmount()));
+    const control = (accessibilityLabel) => renderer.root.findByProps({ accessibilityLabel }).props;
+    act(() => control("Search icons").onChangeText("rocket"));
+    act(() => control("Rocket").onPress());
+    act(() => control("#RRGGBB").onChangeText("#abcd01"));
+    act(() => renderer.root.findAllByProps({ accessibilityRole: "tab" })[1].props.onPress());
+    act(() => renderer.root.findByProps({ accessibilityRole: "checkbox" }).props.onPress());
+    act(() => control("Done").onPress());
+    assert.equal(saved.icon, "lucide:Rocket");
+    assert.equal(saved.color, "#ABCD01");
+    assert.equal(saved.nameColor, "accent");
+    const emoji = renderer.root.findAllByType("TextInput").find((node) => node.props.defaultValue === "");
+    act(() => emoji.props.onChangeText("🌿"));
+    act(() => control("Done").onPress());
+    assert.equal(saved.icon, "emoji:🌿");
+  });
+}
+
+test("Status and None flatten projects while respecting project detail visibility", (t) => {
+  const status = mountFixture(t, { grouping: "status", showProjectName: false });
+  assert.deepEqual(workspaceRowTitles(status.renderer), ["Mid task", "Alpha task", "Beta task", "Zeta task"]);
+  assert.ok(textOf(status.renderer.toJSON()).includes("Ready to review"));
+  const flat = mountFixture(t, { grouping: "none", workspaceSort: "name" });
+  assert.deepEqual(workspaceRowTitles(flat.renderer), ["Alpha task", "Beta task", "Mid task", "Zeta task"]);
+  for (const [fixture, count] of [[status, 0], [flat, 4]]) {
+    const { MetaLine } = fixture.harness.load("client/rows.tsx");
+    assert.equal(fixture.renderer.root.findAllByType(MetaLine).filter((row) => row.props.project).length, count);
+  }
+});
+
+test("combined filters limit rows and can be cleared even without search", async (t) => {
+  const { renderer, harness } = mountFixture(t, {
+    showSearch: false, hostFilter: ["host-a"], projectFilter: [parityFixture().projects[0].ref.key],
+    labelFilter: ["frontend", "backend", "docs"],
+  });
+  assert.deepEqual(workspaceRowTitles(renderer), ["Alpha task", "Mid task"]);
+  await act(() => renderer.root.findByProps({ accessibilityLabel: "Clear filters" }).props.onPress());
+  assert.equal(workspaceRowTitles(renderer).length, 4);
+  assert.equal(harness.savedGroups.length, 0);
+});
+
+test("By host keeps status sections separate and suppresses repeated workspace host names", (t) => {
+  const data = parityFixture();
+  const beta = data.projects[1];
+  beta.hostId = "host-b";
+  beta.ref = ref("project", "host-b", "prj-beta");
+  data.groups[0].projects[1] = beta.ref.key;
+  Object.assign(data.workspaces[3], { hostId: "host-b", ref: ref("workspace", "host-b", "w-beta"), project: beta.ref, labels: [] });
+  for (const sidebarView of ["host", "project"]) {
+    const harness = makeHarness({ ...data, locale: "en", appearance: { sidebarView, grouping: "status", labelFilter: ["", "urgent"] } });
+    const renderer = harness.mount();
+    t.after(() => harness.unmount());
+    const { HostDetail } = harness.load("client/rows.tsx");
+    const details = renderer.root.findAllByType(HostDetail);
+    assert.equal(details.length, sidebarView === "host" ? 0 : 2);
+    assert.equal(workspaceRowTitles(renderer).length, 2);
+    assert.equal(textOf(renderer.toJSON()).split("MacBook").length, 2);
+  }
 });
