@@ -72,6 +72,7 @@ import {
   GroupHeader,
   ProjectBlock,
   SectionHeading,
+  StatusHeading,
   TextButton,
   UngroupedHeader,
   hasListedRows,
@@ -363,7 +364,7 @@ function WorkspaceList({ view, host, matches, render }: {
   const order = Object.keys(titles);
   return <>{[...groups].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key)).map(({ key, items }) => (
     <View key={key}>
-      {look.grouping === "status" && <SectionHeading title={titles[key] ?? key} view={view} />}
+      {look.grouping === "status" && <StatusHeading status={key} title={titles[key] ?? key} count={items.length} theme={view.theme} />}
       {items.map((ref, index) => render(ref, 12, index, true))}
     </View>
   ))}</>;

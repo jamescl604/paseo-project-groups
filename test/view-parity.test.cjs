@@ -825,3 +825,42 @@ for (const showIcons of [true, false]) {
     assert.deepEqual(harness.toastErrors, []);
   });
 }
+
+test("status headings and project details retain the hierarchy with icons on or off", async (t) => {
+  for (const showIcons of [true, false]) {
+    const data = parityFixture();
+    const harness = makeHarness({
+      ...data, locale: "en",
+      appearance: { grouping: "status", sidebarView: "host", showIcons, runningColor: "#3377FF" },
+      decorations: { projects: {
+        [data.projects[0].ref.key]: { color: "#EE9933", icon: "lucide:Rocket", nameColor: "#22CC99" },
+      } },
+    });
+    const renderer = harness.mount();
+    t.after(() => harness.unmount());
+    const { StatusHeading } = harness.load("client/rows.tsx");
+    const headings = () => renderer.root.findAllByType(StatusHeading);
+    const expected = [
+      ["Working", "LoaderCircle", "#3377FF", 1],
+      ["Ready to review", "Eye", theme.colors.statusSuccess, 1],
+      ["Done", "CircleCheck", theme.colors.statusSuccess, 2],
+    ];
+    assert.equal(headings().length, expected.length);
+    headings().forEach((heading, i) => {
+      const [title, icon, color, count] = expected[i];
+      const [label, total] = heading.findAllByType("Text");
+      assert.equal(textOf(label), title);
+      assert.equal(flattenStyle(label.props.style).color, color);
+      assert.equal(total.props.children, count);
+      assert.equal(heading.findAllByProps({ name: icon }).length, showIcons ? 1 : 0);
+    });
+    const row = renderer.root.findByProps({ accessibilityLabel: "Open Zeta task" });
+    const style = (name) => flattenStyle(row.findAllByType("Text").find((item) => textOf(item) === name).props.style);
+    assert.equal(style("Zeta task").opacity, 1);
+    assert.equal(style("Alpha").color, "#22CC99");
+    assert.equal(row.findAllByProps({ name: "Rocket" }).length, showIcons ? 1 : 0);
+    if (showIcons) assert.equal(row.findByProps({ name: "Rocket" }).props.color, "#EE9933");
+    act(() => renderer.root.findByProps({ accessibilityLabel: "Search sidebar" }).props.onChangeText("Zeta task"));
+    assert.deepEqual(headings().map((item) => [item.props.title, item.props.count]), [["Done", 1]]);
+  }
+});

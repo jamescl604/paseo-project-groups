@@ -734,6 +734,7 @@ export function WorkspaceRow({
     additions: item.diffStat?.additions ?? 0,
     deletions: item.diffStat?.deletions ?? 0,
     project: showProject ? item.projectDisplayName : null,
+    projectRef: showProject && look.grouping === "status" ? item.project : undefined,
     branch: item.branch,
     labels: item.labels,
     enteredAt: item.statusEnteredAt,
@@ -786,13 +787,14 @@ export function WorkspaceRow({
           style={[
             titleStyle,
             nameColor ? { color: nameColor } : null,
-            active || hover.hovered ? { opacity: 1 } : null,
+            look.grouping === "status" || active || hover.hovered ? { opacity: 1 } : null,
           ]}
         >
           {workspace.title}
         </Text>
         {hasMeta ? (
-          <MetaLine hostId={reference.hostId} project={project} branch={branch} labels={labels} theme={view.theme} />
+          <MetaLine hostId={reference.hostId} project={project} projectRef={workspace.projectRef}
+            branch={branch} labels={labels} theme={view.theme} />
         ) : null}
       </View>
       {tabs && <TabDisclosure tabs={tabs} name={workspace.title} theme={view.theme} />}
@@ -842,12 +844,14 @@ function MetaLabelChips({
 export function MetaLine({
   hostId,
   project = null,
+  projectRef,
   branch,
   labels,
   theme,
 }: {
   hostId: string;
   project?: string | null;
+  projectRef?: ProjectRef;
   branch: string | null;
   labels: readonly string[];
   theme: Theme;
@@ -855,14 +859,23 @@ export function MetaLine({
   const look = useLook();
   const styles = useRowStyles(theme);
   const host = look.hostNames?.get(hostId);
+  const decorations = useDecorations();
+  const custom = projectRef ? decorations.get("projects", projectRef.key) : null;
+  const colors = custom && decorationColors(custom, theme);
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 4, minWidth: 0, overflow: "hidden" }}>
       {host && <HostDetail hostId={hostId} label={host} theme={theme} />}
       {host && (project || branch || labels.length) ? <Text style={styles.detail}>·</Text> : null}
       {project ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 3, flexShrink: 1, minWidth: 0 }}>
-          {look.showIcons && <Icon name="Folder" size={look.small} color={theme.colors.foregroundMuted} />}
-          <Text selectable={false} numberOfLines={1} style={[styles.detail, { flexShrink: 1 }]}>
+          {projectRef && custom ? (
+            look.showIcons && (custom.icon || look.showProjectIcons) ? (
+              <ProjectIcon reference={projectRef} icon={custom.icon} size={look.small}
+                color={colors?.icon ?? theme.colors.foregroundMuted} />
+            ) : null
+          ) : look.showIcons && <Icon name="Folder" size={look.small} color={theme.colors.foregroundMuted} />}
+          <Text selectable={false} numberOfLines={1}
+            style={[styles.detail, { flexShrink: 1 }, colors?.name ? { color: colors.name } : null]}>
             {project}
           </Text>
         </View>
@@ -1138,6 +1151,38 @@ export function ProjectBlock({
         ? null
         : workspaces.map((workspace, index) => renderWorkspace(workspace, look.workspaceIndent + shift, index))}
       {collapsed ? null : children}
+    </View>
+  );
+}
+
+const STATUS_ICONS: Record<string, string> = {
+  needs_input: "CircleAlert", failed: "CircleX", waiting: "Hourglass",
+  running: "LoaderCircle", attention: "Eye", done: "CircleCheck",
+};
+
+export function StatusHeading({ status, title, count, theme }: {
+  status: string; title: string; count: number; theme: Theme;
+}) {
+  const look = useLook();
+  const styles = useRowStyles(theme);
+  const colors: Record<string, string> = {
+    running: look.runningColor ?? theme.colors.accent,
+    needs_input: theme.colors.statusWarning,
+    waiting: theme.colors.statusWarning,
+    failed: theme.colors.statusDanger,
+    attention: theme.colors.statusSuccess,
+    done: theme.colors.statusSuccess,
+  };
+  const color = colors[status] ?? theme.colors.foreground;
+  return (
+    <View style={styles.header}>
+      {look.showIcons && <Icon name={STATUS_ICONS[status] ?? "Circle"} color={color} size={look.icon} />}
+      <Text accessibilityRole="header" selectable={false} numberOfLines={1}
+        style={[styles.detail, { color, fontWeight: "600", flexShrink: 1 }]}>
+        {title}
+      </Text>
+      <View style={{ height: 1, flex: 1, backgroundColor: color, opacity: 0.25 }} />
+      <Text selectable={false} style={[styles.detail, { color, fontWeight: "600" }]}>{count}</Text>
     </View>
   );
 }
