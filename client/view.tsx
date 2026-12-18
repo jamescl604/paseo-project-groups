@@ -255,7 +255,6 @@ function StatusMessage({
   );
 }
 
-/** Padding around the toolbar's fold icon; its empty slot in By relation uses the same width. */
 const FOLD_BUTTON_PADDING = 6;
 
 function ToolbarRow({
@@ -280,8 +279,8 @@ function ToolbarRow({
       style={{
         flexDirection: "row",
         alignItems: "center",
-        paddingTop: 4,
-        paddingBottom: 4,
+        gap: 4,
+        paddingVertical: 4,
         borderBottomWidth: 1,
         borderBottomColor: view.theme.colors.border,
       }}
@@ -290,13 +289,8 @@ function ToolbarRow({
         onPress={onCreateGroup} hitSlop={4} style={{ padding: view.layout.compact ? 10 : 7, marginLeft: 4 }}>
         <Icon name="FolderPlus" size={look.icon + 1} color={view.theme.colors.foregroundMuted} />
       </Pressable>
-      <View style={{ flex: 1 }} />
       <ViewMenu view={view} mode={mode} select={select} />
-      {/* Folds belong to the project view; the relation tree has none. An empty slot of the same
-          width keeps the mode switch from moving when the view changes. */}
-      {mode === "relation" || !onFoldAll ? (
-        <View pointerEvents="none" style={{ width: look.icon + 2 * FOLD_BUTTON_PADDING }} />
-      ) : (
+      {mode !== "relation" && onFoldAll && (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={allFolded ? t("sidebar.expandAll") : t("sidebar.collapseAll")}

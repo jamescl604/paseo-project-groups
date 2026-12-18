@@ -200,7 +200,8 @@ function render(name, props, { showIcons = true, showFoldedStatus, statuses, wor
       node.props.style?.height === 12,
   );
   const fills = renderer.root.findAll(
-    (node) => node.type === "View" && node.props.pointerEvents === "none" && node.props.style?.opacity === 0.5,
+    (node) => node.type === "View" && node.props.pointerEvents === "none" && node.props.style?.opacity === 0.09 &&
+      node.props.style.backgroundColor === theme.colors.accent,
   );
   return { badges, slots, fills, queries, renderer };
 }

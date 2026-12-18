@@ -498,39 +498,18 @@ test("By relation matches By project for custom workspace text color, openWithSt
 
 // --- Toolbar ---
 
-/** The toolbar's children after the By project / By relation switch, as [kind, outer width]. */
-function toolbarTail(renderer, iconSize) {
-  const relationButton = renderer.root.findByProps({ accessibilityLabel: "Sidebar view", accessibilityRole: "button" });
-  const modeSwitch = relationButton.parent;
-  const toolbar = modeSwitch.parent;
-  const children = toolbar.children.filter((child) => typeof child === "object");
-  return children.slice(children.indexOf(modeSwitch) + 1).map((child) => {
-    const style = flattenStyle(child.props.style);
-    if (child.type === "Pressable" && child.props.accessibilityRole === "button" && style.padding !== undefined) {
-      return [child.props.accessibilityLabel, iconSize + 2 * style.padding];
-    }
-    return [child.props.accessibilityLabel ?? child.type, style.width];
-  });
-}
-
-test("the By project / By relation switch stays put: By relation keeps an empty slot as wide as Collapse all", async (t) => {
-  const { harness, renderer } = mountFixture(t);
-  const { DEFAULT_APPEARANCE, lookFrom } = harness.load("client/look.tsx");
-  const iconSize = lookFrom(DEFAULT_APPEARANCE).icon;
-
-  const [fold] = toolbarTail(renderer, iconSize);
-  assert.equal(fold[0], "Collapse all");
-
-  await selectView(renderer, "By relation");
-  const [slot] = toolbarTail(renderer, iconSize);
-  assert.equal(slot[0], "View", "By relation shows an empty slot where Collapse all was");
-  assert.equal(slot[1], fold[1], "the empty slot is as wide as the Collapse all button");
-  const slotNode = renderer.root
-    .findByProps({ accessibilityLabel: "Sidebar view", accessibilityRole: "button" })
-    .parent.parent.children.filter((child) => typeof child === "object")
-    .find((child) => child.type === "View" && flattenStyle(child.props.style).width === slot[1]);
-  assert.equal(slotNode.props.pointerEvents, "none", "the empty slot takes no presses");
-  assert.equal(slotNode.children.length, 0, "the empty slot has nothing to read or press");
+test("toolbar controls stay together on the left without a spare fold slot", async (t) => {
+  const { renderer } = mountFixture(t);
+  for (const mode of ["By project", "By relation", "By host"]) {
+    await selectView(renderer, mode);
+    const picker = renderer.root.findByProps({ accessibilityLabel: "Sidebar view", accessibilityRole: "button" }).parent;
+    const toolbar = picker.parent;
+    assert.equal(toolbar.children[0].props.accessibilityLabel, "New group");
+    assert.equal(toolbar.children[1], picker);
+    assert.equal(toolbar.children.length, mode === "By relation" ? 3 : 4);
+    if (mode !== "By relation") assert.equal(toolbar.children[2].props.accessibilityLabel, "Collapse all");
+    assert.ok(toolbar.props.style.gap > 0);
+  }
 });
 
 test("the chosen activity color applies to running marks only in both views", (t) => {

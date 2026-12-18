@@ -31,7 +31,7 @@ import { useT } from "./i18n";
 import { LANE_STEP, RAIL_ELBOW_INSET, RelationshipRail } from "./relationship-rail";
 import { DEFAULT_APPEARANCE, LookContext, lookFrom, useLook } from "./look";
 import { SubagentLine } from "./relationships";
-import { Badged, StatusBadge, HostDetail, rowStyles, StatusDot, TabDisclosure } from "./rows";
+import { ActiveFill, Badged, StatusBadge, HostDetail, rowStyles, StatusDot, TabDisclosure } from "./rows";
 import { isPet, RunningSpinner } from "./running-spinner";
 import { LabelChip } from "./labels";
 import { useSettingsSaver } from "./save";
@@ -312,7 +312,8 @@ function Preview({ values, theme, compact, showTabs }: {
           {look.showProjectIcons ? <Icon name="Folder" size={look.icon} color={entity.project ?? muted} /> : null}
           <Text style={[styles.projectName, entity.project ? { color: entity.project } : null]}>my-app</Text>
         </View>
-        <View style={[styles.row, styles.rounded, styles.selected, { paddingLeft: look.workspaceIndent - 4 }]}>
+        <View style={[styles.row, styles.rounded, { paddingLeft: look.workspaceIndent - 4 }]}>
+          <ActiveFill theme={theme} />
           {dot(look.runningColor ?? theme.colors.accent, true)}
           <View style={{ flex: 1, minWidth: 0, paddingVertical: 3 }}>
             <Text numberOfLines={1} style={{ color: entity.workspace ?? theme.colors.foreground, fontSize: look.text, lineHeight: look.line }}>

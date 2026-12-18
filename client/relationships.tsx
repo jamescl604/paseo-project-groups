@@ -28,7 +28,7 @@ import { compareWorkspaceTimes } from "./model";
 import { activeFamily, relationshipRows, type AgentRelationships, type RelationshipRow, type RelationshipFamily } from "./relationship-model";
 import { RelationshipRail, familyColor, withAlpha, type RailSegment } from "./relationship-rail";
 import { agentIndicator } from "./model";
-import { MetaLine, StatusDot, TimeAgo, WorkspaceRow, indicatorColor, useRowStyles, type WorkspaceTabs } from "./rows";
+import { ActiveFill, MetaLine, StatusDot, TimeAgo, WorkspaceRow, indicatorColor, useRowStyles, type WorkspaceTabs } from "./rows";
 import { contextActions, sidebarNavProps } from "./web";
 
 /** Narrow external store isolating hover highlight updates from the rest of the sidebar tree. */
@@ -294,7 +294,7 @@ function TreeGuides({
   const { relationWidth: width, relationColor } = useLook();
   if (depth <= 0) return null;
   // Sidebar borders can be nearly identical to the background. Use the text
-  // palette on both themes, including over the selected row's border-color fill.
+  // palette on both themes, including over the accent tint of the selected row.
   const color = relationColor ?? (emphasized ? theme.colors.foreground : withAlpha(theme.colors.foregroundMuted, 0.82));
   const elbowX = baseIndent + (Math.min(4, depth) - 1) * step + 3;
   const arm = Math.max(6, step - 5);
@@ -419,11 +419,7 @@ function AgentRowContent({
       <View
         style={[
           styles.rounded,
-          active
-            ? styles.selected
-            : highlighted
-              ? { backgroundColor: theme.colors.surface1 }
-              : null,
+          !active && highlighted && { backgroundColor: theme.colors.surface1 },
           {
             flexDirection: "row",
             alignItems: "center",
@@ -433,6 +429,7 @@ function AgentRowContent({
           },
         ]}
       >
+        {active && <ActiveFill theme={theme} />}
         <TreeGuides
           depth={branchDepth}
           last={last}
@@ -634,10 +631,11 @@ export function SubagentLine({ row, indent, compact, theme, title, indicator, se
   const style = [
     styles.row, styles.rounded,
     { paddingLeft: base + Math.min(depth, 4) * step },
-    selected ? styles.selected : hovered && { backgroundColor: theme.colors.surface1 },
+    !selected && hovered && { backgroundColor: theme.colors.surface1 },
   ];
   const contents = (
     <>
+      {selected && <ActiveFill theme={theme} />}
       <TreeGuides
         depth={depth}
         last={last}

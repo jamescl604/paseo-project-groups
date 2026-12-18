@@ -87,8 +87,6 @@ export function rowStyles(theme: Theme, look: Look) {
       borderColor: theme.colors.accent,
       backgroundColor: theme.colors.surface1,
     },
-    // The border token is the closest plugin token to the app's own selected-row fill.
-    selected: { backgroundColor: theme.colors.border },
     rounded: { borderRadius: 6, marginHorizontal: 4 },
   };
 }
@@ -333,7 +331,7 @@ export function GroupHeader({
         onHoverOut={hover.onHoverOut}
         style={styles.header}
       >
-        {holdsActive ? <ActiveFill theme={view.theme} inset={4} /> : null}
+        {holdsActive ? <ActiveFill theme={view.theme} folded inset={4} /> : null}
         <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} size={look.icon - 1} color={muted} />
         {look.showIcons && (
           <Badged status={status} theme={view.theme} reserve={look.showFoldedStatus}>
@@ -474,7 +472,7 @@ export function UngroupedHeader({
         onHoverOut={hover.onHoverOut}
         style={styles.header}
       >
-        {holdsActive ? <ActiveFill theme={view.theme} inset={4} /> : null}
+        {holdsActive ? <ActiveFill theme={view.theme} folded inset={4} /> : null}
         <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} size={look.icon - 1} color={muted} />
         {look.showIcons && (
           <Badged status={status} theme={view.theme} reserve={look.showFoldedStatus}>
@@ -610,10 +608,10 @@ function useHoldsActive(
 }
 
 /**
- * A half-strength selected fill behind a folded row that hides the open workspace. `inset` matches
+ * Tint only the backdrop. Folded ancestors get half strength. `inset` matches
  * the selected workspace row's side margin on rows that have none of their own.
  */
-function ActiveFill({ theme, inset }: { theme: Theme; inset: number }) {
+export function ActiveFill({ theme, folded = false, inset = 0 }: { theme: Theme; folded?: boolean; inset?: number }) {
   return (
     <View
       pointerEvents="none"
@@ -624,8 +622,8 @@ function ActiveFill({ theme, inset }: { theme: Theme; inset: number }) {
         left: inset,
         right: inset,
         borderRadius: 6,
-        backgroundColor: theme.colors.border,
-        opacity: 0.5,
+        backgroundColor: theme.colors.accent,
+        opacity: folded ? 0.09 : 0.18,
       }}
     />
   );
@@ -822,9 +820,10 @@ export function WorkspaceRow({
       onHoverOut={() => { hover.onHoverOut(); relation?.onHover(false); }}
       style={[
         styles.row, styles.rounded, { paddingLeft: indent },
-        active ? styles.selected : relation?.highlighted && { backgroundColor: view.theme.colors.surface1 },
+        !active && relation?.highlighted && { backgroundColor: view.theme.colors.surface1 },
       ]}
     >
+      {active && <ActiveFill theme={view.theme} />}
       {look.showStatusDots ? <StatusDot theme={view.theme} color={color} running={workspace.indicator === "running"} /> : null}
       {look.showIcons && decoration.icon && (
         <DecorIcon icon={decoration.icon} fallback={null} color={iconColor ?? fallback ?? view.theme.colors.foregroundMuted} size={look.icon} />
@@ -1115,7 +1114,7 @@ export function ProjectBlock({
             onHoverOut={hover.onHoverOut}
             style={[styles.row, styles.rounded, { paddingLeft: look.projectIndent + shift }]}
           >
-            {holdsActive ? <ActiveFill theme={view.theme} inset={0} /> : null}
+            {holdsActive ? <ActiveFill theme={view.theme} folded /> : null}
             {expandable ? (
               <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} size={look.icon - 1} color={muted} />
             ) : pinnedCount > 0 ? (

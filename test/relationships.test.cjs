@@ -124,6 +124,11 @@ test("workspace children fold separately, keep the active tab and expose their o
   assert.equal(button("Open Workspace").props.accessibilityState.selected, false);
   const child = button("Open Design UI");
   assert.equal(child.props.accessibilityState.selected, true);
+  const tint = (row) => row.findAll((node) => node.type === "View" &&
+    node.props.pointerEvents === "none" && node.props.style?.backgroundColor === theme.colors.accent &&
+    node.props.style.opacity === 0.18);
+  assert.equal(tint(child).length, 1);
+  assert.equal(tint(button("Open Workspace")).length, 0);
   const { RunningSpinner } = harness.load("client/running-spinner.tsx");
   const mark = child.findByType(RunningSpinner);
   assert.equal(mark.props.kind, "cat");
@@ -140,6 +145,7 @@ test("workspace children fold separately, keep the active tab and expose their o
   await act(async () => button("Hide subagents in Workspace (3)").props.onPress());
   assert.deepEqual(names(), ["Open Workspace"]);
   assert.equal(button("Open Workspace").props.accessibilityState.selected, true);
+  assert.equal(tint(button("Open Workspace")).length, 1);
   assert.deepEqual([...harness.savedLayouts.at(-1)], [`w:${ws.ref.key}`]);
   assert.equal(harness.openedWorkspaces.length, 0);
   await act(async () => { assert.ok(harness.fireKeyOnAgent(root.ref.key, "]")); });
