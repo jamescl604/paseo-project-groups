@@ -388,7 +388,7 @@ export function RemoveProjectDialog({
   const t = useT();
   const name = useProject(reference, (item) => ({ name: item.displayName }))?.name ?? reference.id;
   const kinds = useWorkspaces({
-    where: (item) => item.project.key === reference.key && !item.archivingAt,
+    where: (item) => item.project?.key === reference.key && !item.archivingAt,
     groupBy: (item) => item.kind,
   });
   const total = kinds.reduce((sum, group) => sum + group.items.length, 0);

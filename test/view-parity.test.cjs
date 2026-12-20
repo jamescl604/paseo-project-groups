@@ -932,3 +932,64 @@ for (const kind of ["hosts", "groups", "projects", "workspaces"]) {
     }
   });
 }
+
+function projectlessFixture() {
+  const data = parityFixture();
+  Object.assign(data.workspaces[0], {
+    project: null, projectId: null, projectDisplayName: null, projectRootPath: null, projectKind: null, branch: null,
+  });
+  return data;
+}
+
+test("Paseo 0.22 projectless chats render, open, fold and survive search and view changes", async (t) => {
+  const data = projectlessFixture();
+  const harness = makeHarness({ ...data, locale: "en" });
+  const renderer = harness.mount();
+  t.after(() => harness.unmount());
+  const button = (accessibilityLabel) => renderer.root.findByProps({ accessibilityLabel, accessibilityRole: "button" });
+  assert.equal(workspaceRowTitles(renderer).filter((title) => title === "Zeta task").length, 1);
+  assert.ok(workspaceRowTitles(renderer).includes("Alpha task"));
+  await act(async () => button("Open Zeta task").props.onPress());
+  assert.deepEqual(harness.openedAgents, [data.agents[0].ref]);
+  await act(async () => button("No project").props.onPress());
+  assert.ok(!workspaceRowTitles(renderer).includes("Zeta task"));
+  act(() => renderer.root.findByProps({ accessibilityLabel: "Search sidebar" }).props.onChangeText("Zeta"));
+  assert.deepEqual(workspaceRowTitles(renderer), ["Zeta task"]);
+  for (const mode of ["By relation", "By host", "By project"]) {
+    await selectView(renderer, mode);
+    assert.deepEqual(workspaceRowTitles(renderer), ["Zeta task"]);
+  }
+});
+
+test("hosts without projects still show their chats across grouping modes", (t) => {
+  for (const grouping of ["project", "status", "none"]) {
+    const data = projectlessFixture();
+    const harness = makeHarness({ locale: "en", projects: [], workspaces: data.workspaces.slice(0, 1),
+      agents: data.agents.slice(0, 1), appearance: { byHost: true, grouping } });
+    const renderer = harness.mount();
+    t.after(() => harness.unmount());
+    assert.deepEqual(workspaceRowTitles(renderer), ["Zeta task"]);
+    assert.equal(renderer.root.findAllByProps({ accessibilityLabel: "No project" }).length, grouping === "project" ? 1 : 0);
+  }
+});
+
+test("projectless chats respect pinning, visibility, and project, host and label filters", (t) => {
+  for (const [appearance, patch, count, heading] of [
+    [{}, { pinnedAt: "2026-01-01" }, 1, false],
+    [{ showPinned: false }, { pinnedAt: "2026-01-01" }, 1, true],
+    [{}, { archivingAt: "2026-01-01" }, 0, false],
+    [{}, { background: true }, 0, false],
+    [{ showBackground: true }, { background: true }, 1, true],
+    [{ projectFilter: [parityFixture().projects[0].ref.key] }, {}, 0, false],
+    [{ hostFilter: ["host-b"] }, {}, 0, false],
+    [{ labelFilter: ["urgent"] }, {}, 1, true],
+  ]) {
+    const data = projectlessFixture();
+    Object.assign(data.workspaces[0], patch);
+    const harness = makeHarness({ ...data, locale: "en", appearance });
+    const renderer = harness.mount();
+    t.after(() => harness.unmount());
+    assert.equal(workspaceRowTitles(renderer).filter((title) => title === "Zeta task").length, count);
+    assert.equal(renderer.root.findAllByProps({ accessibilityLabel: "No project" }).length > 0, heading);
+  }
+});

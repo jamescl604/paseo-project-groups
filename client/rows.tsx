@@ -289,7 +289,7 @@ export function GroupHeader({
     decorations.open({ kind: "groups", key: group.id, name: group.name });
   }, [controller, decorations, group.id, group.name]);
   const members = useMemo(() => new Set(statusKeys), [statusKeys]);
-  const inside = (item: PluginWorkspaceSnapshot) => members.has(item.project.key) && (!matches || matches.has(item.ref.key)) && isListed(item, look);
+  const inside = (item: PluginWorkspaceSnapshot) => !!item.project && members.has(item.project.key) && (!matches || matches.has(item.ref.key)) && isListed(item, look);
   const status = useFoldedStatus(collapsed && look.showFoldedStatus ? inside : null);
   const holdsActive = useHoldsActive(view, collapsed ? inside : null);
 
@@ -457,7 +457,7 @@ export function UngroupedHeader({
     onToggle();
   }, [controller, onToggle]);
   const members = useMemo(() => new Set(projects), [projects]);
-  const inside = (item: PluginWorkspaceSnapshot) => members.has(item.project.key) && (!matches || matches.has(item.ref.key)) && isListed(item, look);
+  const inside = (item: PluginWorkspaceSnapshot) => !!item.project && members.has(item.project.key) && (!matches || matches.has(item.ref.key)) && isListed(item, look);
   const status = useFoldedStatus(collapsed && look.showFoldedStatus ? inside : null);
   const holdsActive = useHoldsActive(view, collapsed ? inside : null);
   return (
@@ -1040,14 +1040,14 @@ export function ProjectBlock({
   const controller = useDrag();
   const project = useProject(reference, (item) => ({ name: item.displayName }));
   const listed = (item: PluginWorkspaceSnapshot) =>
-    item.project.key === reference.key && (!matches || matches.has(item.ref.key)) && isListed(item, look);
+    item.project?.key === reference.key && (!matches || matches.has(item.ref.key)) && isListed(item, look);
   const workspaces = useWorkspaces({
     where: listed,
     orderBy: look.workspaceSort === "name" ? "name" : compareWorkspaceTimes(look.workspaceSort),
   });
   const expandable = hasListedRows(workspaces.length, subProjects.length);
   const rolledUp = (item: PluginWorkspaceSnapshot) =>
-    (item.project.key === reference.key || subProjects.includes(item.project.key)) && (!matches || matches.has(item.ref.key)) && isListed(item, look);
+    !!item.project && (item.project.key === reference.key || subProjects.includes(item.project.key)) && (!matches || matches.has(item.ref.key)) && isListed(item, look);
   const status = useFoldedStatus(collapsed && look.showFoldedStatus ? rolledUp : null);
   const holdsActive = useHoldsActive(view, collapsed ? rolledUp : null);
   // A sub-project sits where its parent's workspaces start.

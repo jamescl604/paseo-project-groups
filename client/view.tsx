@@ -69,6 +69,7 @@ import {
   type Placement,
 } from "./model";
 import {
+  ActiveFill,
   EmptyGroupRow,
   GroupHeader,
   ProjectBlock,
@@ -93,6 +94,9 @@ import {
 import { bindSidebarKeys } from "./web";
 
 const UNGROUPED_KEY = "u";
+// Project keys are JSON tuples. Keep projectless workspaces in a separate host bucket.
+const noProjectKey = (host: string | null) => "n:" + (host ?? "");
+
 const WEB = Platform.OS === "web";
 
 /** No plugin API opens it; on web the app's router follows a pushed URL without a reload. */
@@ -407,9 +411,10 @@ function GroupsList(view: PluginSidebarViewProps & {
   });
   const projectHits = new Set(matchingProjects.map((item) => item.key));
   const matchesWorkspace = (item: import("@getpaseo/plugin").PluginWorkspaceSnapshot) =>
-    matchesProject(item.ref.hostId, item.project.key) &&
+    matchesProject(item.ref.hostId, item.project?.key ?? "") &&
     (!labelFilter.length || (item.labels?.length ? item.labels.some((label) => labelFilter.includes(label)) : labelFilter.includes(""))) &&
-    (!search || projectHits.has(item.project.key) ||
+    (!search || (item.project ? projectHits.has(item.project.key) : matchesText(t("sidebar.noProject"),
+      item.ref.hostId, hosts.find((host) => host.serverId === item.ref.hostId)?.label)) ||
     matchesText(item.name, item.title, item.branch, ...(item.labels ?? [])));
   const collapsed = useMemo(() => new Set(collapsedList), [collapsedList]);
 
@@ -441,19 +446,28 @@ function GroupsList(view: PluginSidebarViewProps & {
   const hoverStore = useMemo(() => createRelationshipHoverStore(), []);
   const visibleWorkspaces = useWorkspaces({
     where: (item) => matchesWorkspace(item) && (look.showBackground || !item.background) && !item.archivingAt,
-    groupBy: (item) => `${isListed(item, look) ? "l" : "p"}:${item.project.key}`,
+    orderBy: look.workspaceSort === "name" ? "name" : compareWorkspaceTimes(look.workspaceSort),
+    groupBy: (item) => `${isListed(item, look) ? "l" : "p"}:${item.project?.key ?? noProjectKey(null)}`,
   });
-  const { workspaceProjects, listedProjects } = useMemo(() => {
+  const { workspaceProjects, listedProjects, projectless } = useMemo(() => {
+    const chats: WorkspaceRef[] = [];
     const projectsByWorkspace = new Map<string, string>();
     const listed = new Set<string>();
     for (const group of visibleWorkspaces) {
       const isListedGroup = group.key.startsWith("l:");
       const projectKey =
         isListedGroup || group.key.startsWith("p:") ? group.key.slice(2) : group.key;
+      if (projectKey === noProjectKey(null)) {
+        for (const workspace of group.items) {
+          projectsByWorkspace.set(workspace.key, noProjectKey(workspace.hostId));
+          if (isListedGroup) chats.push(workspace);
+        }
+        continue;
+      }
       if (isListedGroup && group.items.length > 0) listed.add(projectKey);
       for (const workspace of group.items) projectsByWorkspace.set(workspace.key, projectKey);
     }
-    return { workspaceProjects: projectsByWorkspace, listedProjects: listed };
+    return { workspaceProjects: projectsByWorkspace, listedProjects: listed, projectless: chats };
   }, [visibleWorkspaces]);
   const pinnedCountByProject = useMemo(() => {
     const counts = new Map<string, number>();
@@ -500,7 +514,7 @@ function GroupsList(view: PluginSidebarViewProps & {
   );
   const hostIds = useMemo(() => {
     const seen: string[] = [];
-    for (const { hostId: id } of projects) {
+    for (const { hostId: id } of [...projects, ...projectless]) {
       if (id && !seen.includes(id)) seen.push(id);
     }
     // The app's host order keeps the sections steady while hosts connect.
@@ -509,7 +523,7 @@ function GroupsList(view: PluginSidebarViewProps & {
       return index < 0 ? hosts.length : index;
     };
     return seen.sort((left, right) => rank(left) - rank(right));
-  }, [hosts, projects]);
+  }, [hosts, projects, projectless]);
   const hostLabel = useCallback(
     (id: string) => hosts.find((host) => host.serverId === id)?.label || id,
     [hosts],
@@ -523,9 +537,10 @@ function GroupsList(view: PluginSidebarViewProps & {
     return ids.map((id) => {
       // A parent on another host stays in storage. Its child appears on its own host.
       const tree = id ? sidebarLayout(groups, parents, order.filter((key) => byKey.get(key)?.hostId === id)) : layout;
-      return { id, tree, foldKey: id ? `u:${id}` : UNGROUPED_KEY };
+      const chats = id ? projectless.filter((chat) => chat.hostId === id) : projectless;
+      return { id, tree, chats, foldKey: id ? `u:${id}` : UNGROUPED_KEY };
     });
-  }, [byKey, groups, hostIds, layout, look.byHost, order, parents]);
+  }, [byKey, groups, hostIds, layout, look.byHost, order, parents, projectless]);
 
   /**
    * `quiet` is for the automatic cleanup of removed parents. Another device may run the same
@@ -625,7 +640,7 @@ function GroupsList(view: PluginSidebarViewProps & {
   const foldKeys = useMemo(
     () => flat ? [...sections.flatMap(({ id }) => id ? [`h:${id}`] : []), ...tabFoldKeys] : [
       ...groups.map((group) => `g:${group.id}`),
-      ...sections.flatMap(({ id, foldKey }) => id ? [foldKey, `h:${id}`] : [foldKey]),
+      ...sections.flatMap(({ id, foldKey, chats }) => [foldKey, ...(id ? [`h:${id}`] : []), ...(chats.length ? [noProjectKey(id)] : [])]),
       ...order.map((key) => `p:${key}`),
       ...tabFoldKeys,
     ],
@@ -635,7 +650,7 @@ function GroupsList(view: PluginSidebarViewProps & {
   const foldableKeys = useMemo(
     () => flat ? foldKeys : [
       ...groups.map((group) => `g:${group.id}`),
-      ...sections.flatMap(({ id, foldKey }) => id ? [foldKey, `h:${id}`] : [foldKey]),
+      ...sections.flatMap(({ id, foldKey, chats }) => [foldKey, ...(id ? [`h:${id}`] : []), ...(chats.length ? [noProjectKey(id)] : [])]),
       ...order
         .filter((key) => hasListedRows(listedProjects.has(key) ? 1 : 0, layout.children.get(key)?.length ?? 0))
         .map((key) => `p:${key}`),
@@ -702,9 +717,10 @@ function GroupsList(view: PluginSidebarViewProps & {
       if (pinnedKeys.has(workspace)) return true;
       const project = workspaceProjects.get(workspace);
       if (!project || (!flat && collapsed.has(`p:${project}`))) return false;
-      const hostId = byKey.get(project)?.hostId;
+      const hostId = project.startsWith("n:") ? project.slice(2) : byKey.get(project)?.hostId;
       if (look.byHost && collapsed.has(`h:${hostId}`)) return false;
       if (flat) return true;
+      if (project.startsWith("n:")) return !collapsed.has(look.byHost ? project : noProjectKey(null));
       const tree = sections.find((section) => section.id === hostId)?.tree ?? layout;
       const containingProject = parents[project];
       const nestedUnder =
@@ -806,8 +822,12 @@ function GroupsList(view: PluginSidebarViewProps & {
     const workspace = relationships.workspaces.get(agent.key);
     const project = workspace ? workspaceProjects.get(workspace) : undefined;
     const isPinnedVisible = !!workspace && look.showPinned && pinnedKeys.has(workspace);
-    if (flat && project && look.byHost) folds.push(`h:${byKey.get(project)?.hostId}`);
-    if (!flat && !byRelation && project && !isPinnedVisible) {
+    if (project?.startsWith("n:") && !isPinnedVisible && !byRelation) {
+      const host = project.slice(2);
+      if (look.byHost) folds.push(`h:${host}`);
+      if (!flat) folds.push(noProjectKey(look.byHost ? host : null));
+    } else if (flat && project && look.byHost) folds.push(`h:${byKey.get(project)?.hostId}`);
+    else if (!flat && !byRelation && project && !isPinnedVisible) {
       const hostId = byKey.get(project)?.hostId;
       const tree = sections.find((section) => section.id === hostId)?.tree ?? layout;
       if (look.byHost) folds.push(`h:${hostId}`);
@@ -1192,8 +1212,10 @@ function GroupsList(view: PluginSidebarViewProps & {
         : null;
 
   const hits = filtering ? new Set([...(labelFilter.length || flat ? [] : projectHits), ...workspaceProjects.values()]) : projectHits;
-  const trees = byRelation ? null : sections.map(({ id, tree, foldKey }) => {
-    if (flat && id && ![...listedProjects].some((key) => byKey.get(key)?.hostId === id)) return null;
+  const trees = byRelation ? null : sections.map(({ id, tree, foldKey, chats }) => {
+    const chatKey = noProjectKey(id);
+    const folded = collapsed.has(chatKey);
+    if (flat && id && !chats.length && ![...listedProjects].some((key) => byKey.get(key)?.hostId === id)) return null;
     const withSubProjects = (keys: readonly string[]) =>
       keys.flatMap((key) => [key, ...(tree.children.get(key) ?? [])]);
     const visible = (key: string) => !filtering || hits.has(key) ||
@@ -1202,7 +1224,7 @@ function GroupsList(view: PluginSidebarViewProps & {
     const membersOf = (groupId: string) => refsOf((tree.groups.get(groupId) ?? []).filter(visible));
     const visibleGroups = groups.filter((group) =>
       membersOf(group.id).length || (!filtering && (!id || (!group.projects.length && id === hostIds[0]))));
-    if (filtering && !visibleGroups.length && !keys.length) return null;
+    if (filtering && !chats.length && !visibleGroups.length && !keys.length) return null;
     const hostKey = `h:${id}`;
     const hostColor = (id && decorationColors(decorations.get("hosts", id), view.theme).icon)
       ?? entityDefaultColor("hosts", look, view.theme)!;
@@ -1250,7 +1272,19 @@ function GroupsList(view: PluginSidebarViewProps & {
         </View>}
         {(!id || !collapsed.has(hostKey)) && <View style={{ paddingLeft: id ? 10 : 0 }}>
           {flat ? <WorkspaceList view={view} host={id} matches={workspaceProjects} render={renderWorkspace} /> : <>
-          {!filtering && !id && groups.length === 0 ? (
+          {chats.length > 0 && <View>
+            <Pressable accessibilityRole="button" accessibilityLabel={t("sidebar.noProject")}
+              accessibilityState={{ expanded: !folded }} onPress={() => toggle(chatKey)} style={styles.header}>
+              {folded && chats.some((chat) => chat.key === view.active.workspace?.key) &&
+                <ActiveFill theme={view.theme} folded inset={4} />}
+              <Icon name={folded ? "ChevronRight" : "ChevronDown"} size={look.icon - 1} color={view.theme.colors.foregroundMuted} />
+              {look.showIcons && <Icon name="FolderMinus" size={look.icon} color={view.theme.colors.foregroundMuted} />}
+              <Text numberOfLines={1} style={[styles.groupName, { color: view.theme.colors.foregroundMuted }]}>{t("sidebar.noProject")}</Text>
+              <Text style={styles.detail}>{chats.length}</Text>
+            </Pressable>
+            {!folded && chats.map((chat, index) => renderWorkspace(chat, look.projectIndent, index))}
+          </View>}
+          {!filtering && !id && groups.length === 0 && !chats.length ? (
             <View style={{ paddingHorizontal: 12, paddingTop: 10 }}>
               <Text style={styles.detail}>{t("sidebar.emptyHint")}</Text>
             </View>
@@ -1261,7 +1295,7 @@ function GroupsList(view: PluginSidebarViewProps & {
             const folded = collapsed.has(`g:${group.id}`);
             return (
               <Fragment key={group.id}>
-                {index > 0 || pinned.length ? <View style={{ height: look.groupGap }} /> : null}
+                {index > 0 || pinned.length || chats.length ? <View style={{ height: look.groupGap }} /> : null}
                 <GroupHeader
                   slotPrefix={id ? hostKey : ""}
                   group={group}
@@ -1288,7 +1322,7 @@ function GroupsList(view: PluginSidebarViewProps & {
           })}
 
           {keys.length || (!filtering && !id) ? (
-            <View style={{ marginTop: visibleGroups.length || pinned.length ? look.groupGap : 0 }}>
+            <View style={{ marginTop: visibleGroups.length || pinned.length || chats.length ? look.groupGap : 0 }}>
               <UngroupedHeader projects={withSubProjects(keys)} count={keys.length}
                 collapsed={collapsed.has(foldKey)} view={view} onToggle={() => toggle(foldKey)}
                 hostId={id} matches={filtering ? workspaceProjects : undefined} />
