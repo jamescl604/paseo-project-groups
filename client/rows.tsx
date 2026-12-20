@@ -191,7 +191,24 @@ function useHover(layout: PluginSidebarViewProps["layout"]) {
   const [hovered, setHovered] = useState(false);
   const onHoverIn = useCallback(() => setHovered(true), []);
   const onHoverOut = useCallback(() => setHovered(false), []);
-  return { show: alwaysShow || hovered, hovered, onHoverIn, onHoverOut };
+  return { show: alwaysShow || hovered, iconShortcut: !alwaysShow, hovered, onHoverIn, onHoverOut };
+}
+
+// On touch layouts the palette is always visible. Leave the leading icon in the row's tap area.
+function IconShortcut({ enabled, children, label, ...props }: {
+  enabled: boolean;
+  children: ReactNode;
+  label: string;
+  onPress: () => void;
+  onHoverIn?: () => void;
+  hitSlop?: number;
+}) {
+  if (!enabled) return <>{children}</>;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} {...props}>
+      {children}
+    </Pressable>
+  );
 }
 
 /**
@@ -336,9 +353,9 @@ export function GroupHeader({
         {look.showIcons && (
           <Badged status={status} theme={view.theme} reserve={look.showFoldedStatus}>
             {decoration.icon ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t("group.decorate", { name: group.name })}
+              <IconShortcut
+                enabled={hover.iconShortcut}
+                label={t("group.decorate", { name: group.name })}
                 onPress={decorate}
               >
                 <DecorIcon
@@ -347,7 +364,7 @@ export function GroupHeader({
                   color={colors.icon ?? fallback ?? muted}
                   size={look.icon}
                 />
-              </Pressable>
+              </IconShortcut>
             ) : null}
           </Badged>
         )}
@@ -497,9 +514,9 @@ export function SectionHeader({
       <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} size={look.icon - 1} color={muted} />
       {look.showIcons && (
         <Badged status={status} theme={view.theme} reserve={look.showFoldedStatus}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t("group.decorate", { name: title })}
+          <IconShortcut
+            enabled={hover.iconShortcut}
+            label={t("group.decorate", { name: title })}
             onPress={decorate}
           >
             <DecorIcon
@@ -508,7 +525,7 @@ export function SectionHeader({
               color={colors.icon ?? fallback ?? muted}
               size={look.icon}
             />
-          </Pressable>
+          </IconShortcut>
         </Badged>
       )}
       <Text selectable={false} numberOfLines={1}
@@ -1152,9 +1169,9 @@ export function ProjectBlock({
             {look.showIcons && (
               <Badged status={status} theme={view.theme} reserve={look.showFoldedStatus}>
                 {decoration.icon || look.showProjectIcons ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t("group.decorate", { name })}
+                  <IconShortcut
+                    enabled={hover.iconShortcut}
+                    label={t("group.decorate", { name })}
                     hitSlop={4}
                     onPress={decorate}
                     onHoverIn={hover.onHoverIn}
@@ -1165,7 +1182,7 @@ export function ProjectBlock({
                       color={colors.icon ?? fallback ?? muted}
                       size={look.icon}
                     />
-                  </Pressable>
+                  </IconShortcut>
                 ) : null}
               </Badged>
             )}

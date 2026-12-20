@@ -662,6 +662,28 @@ test("group color controls persist independent hex and theme values", (t) => {
   assert.equal(wheelColor(0, 0, 1), "#FFFFFF");
 });
 
+test("mobile folder taps fold rows and only the palette edits colors", async (t) => {
+  for (const layout of [{ platform: "ios" }, { platform: "web", compact: true }]) {
+    const harness = makeHarness({
+      ...parityFixture(), ...layout, locale: "en", groups: [],
+      appearance: { showProjectIcons: true },
+    });
+    const { root } = harness.mount();
+    t.after(() => harness.unmount());
+    for (const name of ["Alpha", "Other"]) {
+      const row = root.findByProps({ accessibilityLabel: `Collapse ${name}` });
+      let target = row.findAllByProps({ name: "Folder" })[0];
+      while (target.type !== "Pressable") target = target.parent;
+      await act(async () => target.props.onPress());
+      const folded = root.findByProps({ accessibilityLabel: `Expand ${name}` });
+      await act(async () => folded.props.onPress());
+    }
+    const palette = root.findByProps({ accessibilityLabel: "Change icon and color of Alpha" });
+    await act(async () => palette.props.onPress());
+    assert.ok(root.findByProps({ accessibilityLabel: "Search icons" }));
+  }
+});
+
 test("the Other group opens the group color editor and applies its color", async (t) => {
   const data = parityFixture();
   for (const sidebarView of ["project", "host"]) {

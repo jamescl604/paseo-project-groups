@@ -346,13 +346,14 @@ test("all-pinned project row places Pin icon in chevron slot, keeps title contai
     const pinSlotIndex = directChildren.indexOf(pinSlot);
     assert.notEqual(pinSlotIndex, -1, `${layoutMode.label}: Pin slot must be a direct child of the project row`);
 
-    const iconIndex = directChildren.findIndex(
-      (child) =>
-        child.findAll(
-          (sub) => sub.type === "Pressable" && sub.props.accessibilityLabel === "Change icon and color of pd-openweb",
-        ).length > 0,
+    const { ProjectIcon } = sidebar.load("client/project-icon.tsx");
+    const iconIndex = directChildren.findIndex((child) => child.findAllByType(ProjectIcon).length > 0);
+    assert.notEqual(iconIndex, -1, `${layoutMode.label}: project icon is present`);
+    assert.equal(
+      directChildren[iconIndex].findAllByType("Pressable").length,
+      layoutMode.compact ? 0 : 1,
+      `${layoutMode.label}: only desktop has a shortcut on the project icon`,
     );
-    assert.notEqual(iconIndex, -1, `${layoutMode.label}: project icon button is present`);
     assert.ok(pinSlotIndex < iconIndex, `${layoutMode.label}: Pin slot appears before project icon`);
 
     const titleContainerIndex = directChildren.findIndex(
