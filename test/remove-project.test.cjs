@@ -123,3 +123,15 @@ test("a rename the daemon rejects fails with the daemon's reason", async (t) => 
   const actions = actionsFor(daemon, t);
   await assert.rejects(actions.renameProject({ projectId: "prj_x", hostId: "srv_local", name: "App" }), /Project not found/);
 });
+
+test("a blocked removal surfaces Paseo's warning without a forced retry", async (t) => {
+  const { daemon } = fakeDaemon();
+  const attempts = [];
+  daemon.removeProject = async (...args) => {
+    attempts.push(args);
+    throw Object.assign(new Error("Uncommitted changes"), { name: "ProjectRemoveBlockedError" });
+  };
+  const actions = actionsFor(daemon, t);
+  await assert.rejects(actions.removeProject({ projectId: "prj_a", hostId: "srv_local" }), /Uncommitted changes/);
+  assert.deepEqual(attempts, [["prj_a"]]);
+});

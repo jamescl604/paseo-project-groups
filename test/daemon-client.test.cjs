@@ -268,3 +268,66 @@ test("a timed-out or unloaded removal cannot write after its project list resolv
     assert.equal(closed, 1);
   }
 });
+
+const { createHostDaemon } = createLoader()("server/daemon.ts");
+
+function hostModules(instance, legacy = false) {
+  const loaded = [];
+  const control = {
+    resolvePaseoHome: () => "/test",
+    readDaemonInstance: async () => instance,
+    ...(legacy ? { readLocalCredentialForTarget: () => "legacy" } : {}),
+  };
+  const modules = {
+    "@getpaseo/server/daemon-control": control,
+    "@getpaseo/client/node/lean": {
+      parseHostTarget: (value) => ({ kind: value.includes("pipe") || value.startsWith("/") ? "socket" : "tcp" }),
+      createLeanHostClient: (target, options) => ({ target, options }),
+    },
+    "@getpaseo/client/internal/daemon-client": { DaemonClient: class {
+      constructor(options) { this.options = options; }
+    } },
+    ws: {},
+  };
+  return { loaded, load: async (name) => { loaded.push(name); return modules[name]; } };
+}
+
+test("private IPC wins over the password-protected listener, with archive checks enabled", async () => {
+  for (const ownerEndpoint of [String.raw`\\.\pipe\paseo-owner-test`, "/tmp/paseo-owner.sock"]) {
+    const host = hostModules({ ownerEndpoint, listen: "127.0.0.1:6767" }, true);
+    const client = await createHostDaemon(host.load);
+    assert.equal(client.target, ownerEndpoint);
+    assert.equal(client.options.capabilities.workspace_archive_warnings, true);
+    assert.equal(client.options.capabilities.projectless_workspaces, true);
+    assert.equal(client.options.reconnect.enabled, false);
+    assert.equal(client.options.password, undefined);
+    assert.equal(client.options.localCredential, undefined);
+    assert.deepEqual(host.loaded, ["@getpaseo/server/daemon-control", "@getpaseo/client/node/lean"]);
+  }
+});
+
+test("a missing, invalid or failed owner socket never falls back to the network", async () => {
+  const listen = "127.0.0.1:6767";
+  await assert.rejects(createHostDaemon(hostModules({ listen }).load), /unavailable/);
+  const invalid = hostModules({ listen, ownerEndpoint: listen }, true);
+  await assert.rejects(createHostDaemon(invalid.load), /local owner socket/);
+  const host = hostModules({ listen, ownerEndpoint: "/tmp/paseo.sock" }, true);
+  const pool = createLoader()("server/daemon.ts").createDaemonConnection(() => createHostDaemon(async (name) => {
+    const mod = await host.load(name);
+    if (mod.createLeanHostClient) mod.createLeanHostClient = () => ({
+      connect: async () => { throw new Error("Pipe unavailable"); }, close: async () => {},
+    });
+    return mod;
+  }));
+  await assert.rejects(pool.run(() => assert.fail("unexpected call")), /Pipe unavailable/);
+  await pool.close();
+  assert.ok(!host.loaded.includes("ws"));
+});
+
+test("older hosts without IPC retain their local credential connection", async () => {
+  const host = hostModules({ listen: "127.0.0.1:6767" }, true);
+  const client = await createHostDaemon(host.load);
+  assert.equal(client.options.url, "ws://127.0.0.1:6767/ws");
+  assert.equal(client.options.localCredential(), "legacy");
+  assert.ok(!host.loaded.includes("@getpaseo/client/node/lean"));
+});

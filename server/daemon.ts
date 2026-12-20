@@ -34,15 +34,43 @@ async function createLocalDaemon(): Promise<LocalDaemon> {
   const entry = process.argv[1];
   if (!entry) throw new Error("Paseo host modules are unavailable");
   const require = createRequire(entry);
-  const load = (name: string) => import(pathToFileURL(require.resolve(name)).href);
-  const [client, control, ws] = await Promise.all([
+  return createHostDaemon((name) => import(pathToFileURL(require.resolve(name)).href));
+}
+
+// Use the host's own transport implementation, including Windows named pipes.
+// As in Paseo's CLI, a failed private connection must never retry over TCP.
+export async function createHostDaemon(load: (name: string) => Promise<any>): Promise<LocalDaemon> {
+  const control = await load("@getpaseo/server/daemon-control");
+  const home = process.env.PASEO_HOME || control.resolvePaseoHome(process.env);
+  const instance = await control.readDaemonInstance(home);
+  const options = {
+    clientId: `cid_project_groups_${randomUUID()}`,
+    clientType: "cli",
+    connectTimeoutMs: TIMEOUT_MS,
+    reconnect: { enabled: false },
+  };
+  if (instance?.ownerEndpoint != null) {
+    const { createLeanHostClient, parseHostTarget } = await load("@getpaseo/client/node/lean");
+    const endpoint = instance.ownerEndpoint;
+    if (typeof endpoint !== "string" || parseHostTarget(endpoint).kind !== "socket") {
+      throw new Error("Paseo did not provide a local owner socket");
+    }
+    return createLeanHostClient(endpoint, {
+      ...options,
+      // Match the 0.22 CLI. Blocked removals surface the daemon's warning, never force.
+      capabilities: { projectless_workspaces: true, workspace_archive_warnings: true },
+    });
+  }
+
+  // Only pre-IPC releases provide the legacy local credential helper.
+  const listen = instance?.listen?.trim();
+  if (!listen || typeof control.readLocalCredentialForTarget !== "function") {
+    throw new Error("Paseo local daemon endpoint is unavailable");
+  }
+  const [client, ws] = await Promise.all([
     load("@getpaseo/client/internal/daemon-client"),
-    load("@getpaseo/server/daemon-control"),
     load("ws"),
   ]);
-  const home = process.env.PASEO_HOME || control.resolvePaseoHome(process.env);
-  const listen = (await control.readDaemonInstance(home))?.listen?.trim();
-  if (!listen) throw new Error("Paseo daemon address is unavailable");
   const socketPath = listen.startsWith("unix://") || listen.startsWith("/")
     ? listen.replace(/^unix:\/\//, "")
     : undefined;
@@ -50,11 +78,8 @@ async function createLocalDaemon(): Promise<LocalDaemon> {
   const WebSocket = ws.default ?? ws.WebSocket;
   return new client.DaemonClient({
     url,
-    clientId: `cid_project_groups_${randomUUID()}`,
-    clientType: "cli",
+    ...options,
     localCredential: () => control.readLocalCredentialForTarget(home, listen) ?? undefined,
-    connectTimeoutMs: TIMEOUT_MS,
-    reconnect: { enabled: false },
     webSocketFactory: (target: string, config?: { headers?: Record<string, string>; protocols?: string[] }) =>
       new WebSocket(target, config?.protocols, { headers: config?.headers, ...(socketPath ? { socketPath } : {}) }),
   });
