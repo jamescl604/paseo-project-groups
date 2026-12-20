@@ -5,6 +5,7 @@ This branch builds on [Project Groups 1.8.0](https://github.com/topar12/paseo-pr
 ## Using the sidebar
 
 - Open the header dropdown to switch between **By project**, **By relation** and **By host**. The current view is saved per device. The folder-plus button creates a group.
+- On desktop and web, **+** beside **No project** opens Paseo’s native chat form without a project. In a combined section it prefers the active host if available, then the first online host represented there. This uses Paseo 0.22’s internal new workspace route.
 - Search matches workspace names, titles, branches, labels, project names and hosts in all three views. Clear the field to restore your folds.
 - Under **Project Groups Plus → Appearance**, turn search off, name the default group (initially **Other**) or change **Sidebar view**. These preferences are per device. The default group automatically collects projects with no assignment.
 - **Display → View** mirrors the header dropdown. Choose **By host** for a host heading above each tree. Where supported, the View menu also offers a shortcut to Paseo’s default sidebar.

@@ -110,6 +110,12 @@ function navigateTo(path: string) {
   browser.history.pushState(null, "", path);
   browser.dispatchEvent(new browser.PopStateEvent("popstate"));
 }
+// Paseo 0.22's native New workspace route. Replace when sidebar navigation supports
+// projectless creation. The public paseo://new link rejects query parameters.
+function openProjectlessChat(hostId: string) {
+  navigateTo(`/new?serverId=${encodeURIComponent(hostId)}&noProject=1`);
+}
+
 const EMPTY_GROUPS: readonly ProjectGroup[] = [];
 const EMPTY_KEYS: readonly string[] = [];
 const EMPTY_PARENTS: Parents = {};
@@ -1215,6 +1221,13 @@ function GroupsList(view: PluginSidebarViewProps & {
   const trees = byRelation ? null : sections.map(({ id, tree, foldKey, chats }) => {
     const chatKey = noProjectKey(id);
     const folded = collapsed.has(chatKey);
+    // Only target online hosts already represented in this filtered section.
+    const activeHost = view.active.workspace?.hostId ?? view.active.agent?.hostId;
+    const canCreate = (host: string) => hosts.some((h) => h.serverId === host && h.status === "online");
+    const createHost = WEB && !flat && chats.length
+      ? (activeHost && chats.some((chat) => chat.hostId === activeHost) && canCreate(activeHost)
+        ? activeHost : chats.find((chat) => canCreate(chat.hostId))?.hostId)
+      : undefined;
     if (flat && id && !chats.length && ![...listedProjects].some((key) => byKey.get(key)?.hostId === id)) return null;
     const withSubProjects = (keys: readonly string[]) =>
       keys.flatMap((key) => [key, ...(tree.children.get(key) ?? [])]);
@@ -1273,15 +1286,31 @@ function GroupsList(view: PluginSidebarViewProps & {
         {(!id || !collapsed.has(hostKey)) && <View style={{ paddingLeft: id ? 10 : 0 }}>
           {flat ? <WorkspaceList view={view} host={id} matches={workspaceProjects} render={renderWorkspace} /> : <>
           {chats.length > 0 && <View>
-            <Pressable accessibilityRole="button" accessibilityLabel={t("sidebar.noProject")}
-              accessibilityState={{ expanded: !folded }} onPress={() => toggle(chatKey)} style={styles.header}>
-              {folded && chats.some((chat) => chat.key === view.active.workspace?.key) &&
-                <ActiveFill theme={view.theme} folded inset={4} />}
-              <Icon name={folded ? "ChevronRight" : "ChevronDown"} size={look.icon - 1} color={view.theme.colors.foregroundMuted} />
-              {look.showIcons && <Icon name="FolderMinus" size={look.icon} color={view.theme.colors.foregroundMuted} />}
-              <Text numberOfLines={1} style={[styles.groupName, { color: view.theme.colors.foregroundMuted }]}>{t("sidebar.noProject")}</Text>
-              <Text style={styles.detail}>{chats.length}</Text>
-            </Pressable>
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              <Pressable accessibilityRole="button" accessibilityLabel={t("sidebar.noProject")}
+                accessibilityState={{ expanded: !folded }} onPress={() => toggle(chatKey)} style={[styles.header, { flex: 1 }]}>
+                {folded && chats.some((chat) => chat.key === view.active.workspace?.key) &&
+                  <ActiveFill theme={view.theme} folded inset={4} />}
+                <Icon name={folded ? "ChevronRight" : "ChevronDown"} size={look.icon - 1} color={view.theme.colors.foregroundMuted} />
+                {look.showIcons && <Icon name="FolderMinus" size={look.icon} color={view.theme.colors.foregroundMuted} />}
+                <Text numberOfLines={1} style={[styles.groupName, { color: view.theme.colors.foregroundMuted }]}>{t("sidebar.noProject")}</Text>
+                <Text style={styles.detail}>{chats.length}</Text>
+              </Pressable>
+              {createHost && <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t("sidebar.newProjectlessChat", { host: hostLabel(createHost) })}
+                style={{ padding: view.layout.compact ? 10 : 7, marginRight: 4 }}
+                onPress={() => {
+                  try {
+                    openProjectlessChat(createHost);
+                    view.dismiss();
+                  } catch {
+                    toast.error(t("sidebar.newChatFailed"));
+                  }
+                }}>
+                <Icon name="Plus" size={look.icon} color={view.theme.colors.foregroundMuted} />
+              </Pressable>}
+            </View>
             {!folded && chats.map((chat, index) => renderWorkspace(chat, look.projectIndent, index))}
           </View>}
           {!filtering && !id && groups.length === 0 && !chats.length ? (

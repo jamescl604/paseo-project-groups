@@ -271,6 +271,7 @@ function makeHarness({
   rpc = {},
   queryCache,
   workspaceLayout,
+  globals = {},
 } = {}) {
   const workspaceRefCalls = [];
   const openedAgents = [];
@@ -397,7 +398,7 @@ function makeHarness({
     "@getpaseo/plugin/client": sdkClient,
     "@getpaseo/plugin/client/ui": { useToast: () => ({ show() {}, error: (message) => toastErrors.push(message) }) },
     ...(queryCache ? { "@tanstack/react-query": { useQuery: queryCache } } : {}),
-  });
+  }, globals);
 
   const entry = load("index.client.tsx").default;
   let SidebarComponent = null;

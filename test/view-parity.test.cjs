@@ -993,3 +993,43 @@ test("projectless chats respect pinning, visibility, and project, host and label
     assert.equal(renderer.root.findAllByProps({ accessibilityLabel: "No project" }).length > 0, heading);
   }
 });
+
+test("No project plus opens the native form without changing folds or creating a workspace", (t) => {
+  const data = projectlessFixture();
+  const other = ref("workspace", "host-b", "second-chat");
+  data.workspaces.push({ ...data.workspaces[0], ref: other, hostId: "host-b", id: other.id });
+  for (const byHost of [true, false]) {
+    const calls = [];
+    const harness = makeHarness({ ...data, locale: "en", activeWorkspace: other, appearance: { byHost },
+      collapsed: [byHost ? "n:host-a" : "n:"],
+      globals: {
+        history: { pushState: (_state, _title, path) => calls.push(path) },
+        PopStateEvent: class { constructor(type) { this.type = type; } },
+        dispatchEvent: (event) => calls.push(event.type),
+      },
+    });
+    const renderer = harness.mount();
+    t.after(() => harness.unmount());
+    const buttons = renderer.root.findAll((node) => node.type === "Pressable" &&
+      node.props.accessibilityLabel?.startsWith("New chat without a project"));
+    assert.equal(buttons.length, byHost ? 2 : 1);
+    const button = buttons.find((node) => node.props.accessibilityLabel.endsWith(byHost ? "MacBook" : "Linux Box"));
+    assert.equal(button.findByType("Icon").props.name, "Plus");
+    act(() => button.props.onPress());
+    assert.deepEqual(calls, ["/new?serverId=" + (byHost ? "host-a" : "host-b") + "&noProject=1", "popstate"]);
+    assert.ok(renderer.root.findAllByProps({ accessibilityLabel: "No project" }).some((row) => !row.props.accessibilityState.expanded));
+    assert.deepEqual(harness.toastErrors, []);
+  }
+});
+
+test("No project hides the web-only shortcut on native mobile and unavailable hosts", (t) => {
+  for (const platform of ["ios", "android", "web"]) {
+    const data = projectlessFixture();
+    if (platform === "web") data.workspaces[0].ref = ref("workspace", "offline", "w-zeta");
+    const harness = makeHarness({ ...data, locale: "en", platform });
+    const renderer = harness.mount();
+    t.after(() => harness.unmount());
+    assert.ok(renderer.root.findByProps({ accessibilityLabel: "No project" }));
+    assert.equal(renderer.root.findAll((node) => node.props.accessibilityLabel?.startsWith("New chat without a project")).length, 0);
+  }
+});
