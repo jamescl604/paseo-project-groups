@@ -107,7 +107,7 @@ export function lookFrom(values: AppearanceValues): Look {
     trailing: values.rowTrailing ?? (values.showDiffStats ? "diff" : "none"),
     showBranch: values.showBranch,
     showLabels: values.showLabels,
-    showPinned: values.showPinned && !byHost,
+    showPinned: values.showPinned,
     showRelations: values.showRelations,
     relationWidth: values.relationWidth,
     relationColor: values.relationColor,

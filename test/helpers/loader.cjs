@@ -254,6 +254,7 @@ function flattenStyle(style) {
 }
 
 function makeHarness({
+  paseo = {},
   platform = "web",
   compact = false,
   locale = "zh-CN",
@@ -390,7 +391,7 @@ function makeHarness({
     // `rpc` maps an RPC name to a handler, for tests that need to see or steer a plugin RPC. Every
     // other RPC answers as the daemon of host-a with no projects.
     useRpc: (definition) => rpc[definition.name] ?? (async () => ({ serverId: "host-a", projectIds: [] })),
-    usePaseo: () => ({}),
+    usePaseo: () => paseo,
   };
 
   const load = createLoader({

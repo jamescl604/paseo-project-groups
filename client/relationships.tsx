@@ -854,15 +854,27 @@ function compareAgentTitles(left: PluginAgentSnapshot, right: PluginAgentSnapsho
 }
 
 export function RelationshipsList({
-  sidebar,
+  sidebar, pinnedKeys,
 }: {
+  pinnedKeys: ReadonlySet<string>;
   sidebar: RelationshipActions;
 }) {
   const { theme, layout } = sidebar.view;
   const styles = useRowStyles(theme);
   const t = useT();
   const order = useRelationOrder(sidebar.model);
-  const nodes = useMemo(() => relationshipRows(sidebar.model, order), [order, sidebar.model]);
+  const nodes = useMemo(() => {
+    const model = sidebar.model;
+    const rows = relationshipRows(model, order);
+    if (!pinnedKeys.size) return rows;
+    // A pin replaces a standalone chat. Preserve connected agents and multi-chat workspaces.
+    return rows.filter(({ agent }) => {
+      const key = model.workspaces.get(agent.key);
+      return !key || !pinnedKeys.has(key) || model.parents.has(agent.key) ||
+        model.children.has(agent.key) || model.byWorkspace.get(key)?.length !== 1;
+    });
+  }, [order, sidebar.model, pinnedKeys]);
+  if (!nodes.length && pinnedKeys.size) return null;
   if (!nodes.length) return <Text style={[styles.detail, { padding: 12 }]}>{t("relation.empty")}</Text>;
   const base = layout.compact ? 10 : 12;
   const step = layout.compact ? 12 : 14;

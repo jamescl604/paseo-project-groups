@@ -437,81 +437,101 @@ export function UngroupedHeader({
   matches?: ReadonlyMap<string, string>;
 }) {
   const look = useLook();
-  const styles = useRowStyles(view.theme);
-  const t = useT();
   const slotRef = useDragSlot(hostId ? `ungrouped:${hostId}` : "ungrouped", { kind: "ungrouped", hostId });
   const title = hostLabel ? `${look.otherName} · ${hostLabel}` : look.otherName;
-  const controller = useDrag();
-  const hover = useHover(view.layout);
-  const decorations = useDecorations();
-  const decoration = decorations.get("groups", UNGROUPED_DECORATION_KEY);
-  const colors = decorationColors(decoration, view.theme);
-  const fallback = entityDefaultColor("groups", look, view.theme);
-  const groupNameColor = colors.name ?? fallback;
-  const muted = view.theme.colors.foregroundMuted;
-  const decorate = useCallback(() => {
-    decorations.open({ kind: "groups", key: UNGROUPED_DECORATION_KEY, name: title });
-  }, [decorations, title]);
-  const toggle = useCallback(() => {
-    if (controller.recentlyDropped()) return;
-    onToggle();
-  }, [controller, onToggle]);
   const members = useMemo(() => new Set(projects), [projects]);
   const inside = (item: PluginWorkspaceSnapshot) => !!item.project && members.has(item.project.key) && (!matches || matches.has(item.ref.key)) && isListed(item, look);
   const status = useFoldedStatus(collapsed && look.showFoldedStatus ? inside : null);
   const holdsActive = useHoldsActive(view, collapsed ? inside : null);
   return (
     <View ref={slotRef}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t(collapsed ? "common.expand" : "common.collapse", { name: title })}
-        accessibilityState={{ expanded: !collapsed }}
-        {...sidebarNavProps({ pgNav: "" })}
-        onPress={toggle}
-        onHoverIn={hover.onHoverIn}
-        onHoverOut={hover.onHoverOut}
-        style={styles.header}
-      >
-        {holdsActive ? <ActiveFill theme={view.theme} folded inset={4} /> : null}
-        <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} size={look.icon - 1} color={muted} />
-        {look.showIcons && (
-          <Badged status={status} theme={view.theme} reserve={look.showFoldedStatus}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t("group.decorate", { name: title })}
-              onPress={decorate}
-            >
-              <DecorIcon
-                icon={decoration.icon}
-                fallback="Folder"
-                color={colors.icon ?? fallback ?? muted}
-                size={look.icon}
-              />
-            </Pressable>
-          </Badged>
-        )}
-        <Text selectable={false} numberOfLines={1}
-          style={[styles.mutedHeading, groupNameColor ? { color: groupNameColor } : null]}>
-          {title}
-        </Text>
-        {!look.showIcons && <StatusBadge status={status} theme={view.theme} backdrop={false} />}
-        <RowActions
-          show={hover.show}
-          slots={1}
-          iconSize={look.icon}
-          detail={<Text selectable={false} style={styles.detail}>{count}</Text>}
-        >
-          <ActionButton
-            icon="Palette"
-            label={t("group.decorate", { name: title })}
-            color={muted}
-            size={look.icon}
-            onPress={decorate}
-            onHoverIn={hover.onHoverIn}
-          />
-        </RowActions>
-      </Pressable>
+      <SectionHeader title={title} decorationKey={UNGROUPED_DECORATION_KEY} fallbackIcon="Folder"
+        count={count} collapsed={collapsed} view={view} onToggle={onToggle} status={status} holdsActive={holdsActive} />
     </View>
+  );
+}
+
+export function SectionHeader({
+  title, decorationKey, fallbackIcon, count, collapsed, view, onToggle, status = "done", holdsActive,
+}: {
+  title: string;
+  decorationKey: string;
+  fallbackIcon: string;
+  count: number;
+  collapsed: boolean;
+  view: PluginSidebarViewProps;
+  onToggle: () => void;
+  status?: WorkspaceIndicator;
+  holdsActive: boolean;
+}) {
+  const look = useLook();
+  const styles = useRowStyles(view.theme);
+  const t = useT();
+  const controller = useDrag();
+  const hover = useHover(view.layout);
+  const decorations = useDecorations();
+  const decoration = decorations.get("groups", decorationKey);
+  const colors = decorationColors(decoration, view.theme);
+  const fallback = entityDefaultColor("groups", look, view.theme);
+  const groupNameColor = colors.name ?? fallback;
+  const muted = view.theme.colors.foregroundMuted;
+  const decorate = useCallback(() => {
+    decorations.open({ kind: "groups", key: decorationKey, name: title });
+  }, [decorations, decorationKey, title]);
+  const toggle = useCallback(() => {
+    if (controller.recentlyDropped()) return;
+    onToggle();
+  }, [controller, onToggle]);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t(collapsed ? "common.expand" : "common.collapse", { name: title })}
+      accessibilityState={{ expanded: !collapsed }}
+      {...sidebarNavProps({ pgNav: "" })}
+      onPress={toggle}
+      onHoverIn={hover.onHoverIn}
+      onHoverOut={hover.onHoverOut}
+      style={styles.header}
+    >
+      {holdsActive ? <ActiveFill theme={view.theme} folded inset={4} /> : null}
+      <Icon name={collapsed ? "ChevronRight" : "ChevronDown"} size={look.icon - 1} color={muted} />
+      {look.showIcons && (
+        <Badged status={status} theme={view.theme} reserve={look.showFoldedStatus}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("group.decorate", { name: title })}
+            onPress={decorate}
+          >
+            <DecorIcon
+              icon={decoration.icon}
+              fallback={fallbackIcon}
+              color={colors.icon ?? fallback ?? muted}
+              size={look.icon}
+            />
+          </Pressable>
+        </Badged>
+      )}
+      <Text selectable={false} numberOfLines={1}
+        style={[styles.mutedHeading, groupNameColor ? { color: groupNameColor } : null]}>
+        {title}
+      </Text>
+      {!look.showIcons && <StatusBadge status={status} theme={view.theme} backdrop={false} />}
+      <RowActions
+        show={hover.show}
+        slots={1}
+        iconSize={look.icon}
+        detail={<Text selectable={false} style={styles.detail}>{count}</Text>}
+      >
+        <ActionButton
+          icon="Palette"
+          label={t("group.decorate", { name: title })}
+          color={muted}
+          size={look.icon}
+          onPress={decorate}
+          onHoverIn={hover.onHoverIn}
+        />
+      </RowActions>
+    </Pressable>
   );
 }
 

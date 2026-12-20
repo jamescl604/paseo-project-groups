@@ -1033,3 +1033,72 @@ test("No project hides the web-only shortcut on native mobile and unavailable ho
     assert.equal(renderer.root.findAll((node) => node.props.accessibilityLabel?.startsWith("New chat without a project")).length, 0);
   }
 });
+for (const sidebarView of ["host", "relation", "project"]) {
+  test("native pins follow updates and fold independently in " + sidebarView, async (t) => {
+    const data = parityFixture();
+    const [older, , newer] = data.workspaces;
+    older.pinnedAt = "2026-01-01";
+    newer.pinnedAt = "2026-02-01";
+    const h = makeHarness({ ...data, locale: "en", appearance: { sidebarView } });
+    const r = h.mount();
+    t.after(() => h.unmount());
+    const button = (accessibilityLabel) => r.root.findByProps({ accessibilityLabel, accessibilityRole: "button" });
+    const pins = () => workspaceRowTitles(r).filter(title => ["Mid task", "Zeta task"].includes(title));
+    const connected = sidebarView === "relation" ? ["Zeta task"] : [];
+    assert.deepEqual(pins(), ["Mid task", "Zeta task", ...connected]);
+    assert.ok(r.root.findAllByProps({ accessibilityLabel: "Change icon and color of Pinned" }).length);
+    await act(async () => button("Collapse Pinned").props.onPress());
+    assert.deepEqual(pins(), connected);
+    newer.pinnedAt = null;
+    await act(async () => button("Expand Pinned").props.onPress());
+    assert.equal(workspaceRowTitles(r)[0], "Zeta task");
+    assert.equal(textOf(r.root).split("Mid task").length - 1, 1);
+    older.pinnedAt = null;
+    await selectView(r, sidebarView === "host" ? "By project" : "By host");
+    assert.equal(r.root.findAllByProps({ accessibilityLabel: "Collapse Pinned" }).length, 0);
+    assert.equal(pins().length, 2);
+  });
+}
+
+test("By host uses the native workspace handle for Pin and Unpin", async (t) => {
+  const data = parityFixture();
+  const ws = data.workspaces[0];
+  const writes = [];
+  const paseo = { workspaces: { ref: (reference) => ({
+    async setPinned(value) {
+      writes.push([reference.key, value]);
+      ws.pinnedAt = value ? "2026-02-02" : null;
+    },
+  }) } };
+  const h = makeHarness({ ...data, paseo, locale: "en", appearance: { sidebarView: "host", showHostTags: true } });
+  const r = h.mount();
+  t.after(() => h.unmount());
+  for (const label of ["Pin", "Unpin"]) {
+    const row = r.root.findByProps({ accessibilityLabel: "Open Zeta task" });
+    if (label === "Unpin") assert.match(textOf(row), /MacBook/);
+    await act(async () => row.props.onContextMenu({ preventDefault() {}, stopPropagation() {} }));
+    await act(async () => r.root.findByProps({ accessibilityLabel: label, accessibilityRole: "button" }).props.onPress());
+    assert.equal(r.root.findAllByProps({ accessibilityLabel: "Collapse Pinned" }).length, label === "Pin" ? 1 : 0);
+  }
+  assert.deepEqual(writes, [[ws.ref.key, true], [ws.ref.key, false]]);
+});
+
+test("host status grouping respects pin visibility and stores only header decoration", async (t) => {
+  for (const showPinned of [true, false]) {
+    const data = parityFixture();
+    data.workspaces[0].pinnedAt = "2026-02-02";
+    const h = makeHarness({ ...data, locale: "en", appearance: { sidebarView: "host", grouping: "status", showPinned } });
+    const r = h.mount();
+    t.after(() => h.unmount());
+    assert.equal(workspaceRowTitles(r).filter(title => title === "Zeta task").length, 1);
+    const edit = r.root.findAllByProps({ accessibilityLabel: "Change icon and color of Pinned" })[0];
+    assert.equal(Boolean(edit), showPinned);
+    if (showPinned) {
+      await act(async () => edit.props.onPress());
+      await act(async () => r.root.findByProps({ accessibilityLabel: "Orange" }).props.onPress());
+      await act(async () => r.root.findByProps({ accessibilityLabel: "Done" }).props.onPress());
+      assert.equal(h.savedDecorations().groups.pinned.color, "#F76B15");
+      assert.deepEqual(h.savedGroups, []);
+    }
+  }
+});

@@ -782,7 +782,7 @@ test("allFolded ignores leaf projects, Collapse all skips leaf keys, unpinning r
     projects: [pNormal, pLeaf],
     workspaces: [wNormal, wPinned],
     groups: [{ id: "g1", name: "Work", projects: [pNormal.ref.key, pLeaf.ref.key] }],
-    collapsed: ["g:g1", "u", `p:${pNormal.ref.key}`, `p:${pLeaf.ref.key}`],
+    collapsed: ["pinned", "g:g1", "u", `p:${pNormal.ref.key}`, `p:${pLeaf.ref.key}`],
   });
   const r3 = s3.mount();
   t.after(() => s3.unmount());

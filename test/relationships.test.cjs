@@ -165,8 +165,10 @@ test("pinned parent has one set of subagents and obeys collapse all on compact s
   await act(async () => buttons("Collapse all")[0].props.onPress());
   assert.ok(harness.savedLayouts.at(-1).includes(`w:${ws.ref.key}`));
   assert.equal(buttons("Open Design UI").length, 0);
-  assert.equal(buttons("Open Workspace").length, 1);
+  assert.equal(buttons("Open Workspace").length, 0);
+  assert.equal(buttons("Expand Pinned").length, 1);
   await act(async () => buttons("Expand all")[0].props.onPress());
+  assert.equal(buttons("Open Workspace").length, 1);
   assert.equal(buttons("Open Design UI").length, 1);
 });
 

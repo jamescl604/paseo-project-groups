@@ -73,7 +73,8 @@ import {
   EmptyGroupRow,
   GroupHeader,
   ProjectBlock,
-  SectionHeading,
+  SectionHeader,
+  WorkspaceRow,
   StatusHeading,
   TextButton,
   UngroupedHeader,
@@ -443,11 +444,19 @@ function GroupsList(view: PluginSidebarViewProps & {
   const closeDialog = useCallback(() => setDialog(null), []);
 
   const projects = view.projects;
-  const pinned = useWorkspaces({
+  const pinsAscending = useWorkspaces({
     where: (item) =>
       matchesWorkspace(item) && look.showPinned && !!item.pinnedAt && (look.showBackground || !item.background) && !item.archivingAt,
     orderBy: "pinnedAt",
   });
+  // Native Paseo lists the most recently pinned workspace first.
+  const pinned = useMemo(() => [...pinsAscending].reverse(), [pinsAscending]);
+  const pinsFolded = collapsed.has("pinned");
+  const pinnedLook = useMemo(() => {
+    if (!look.byHost || !look.showHostTags) return look;
+    return { ...look, hostNames: new Map(pinned.map(({ hostId }) =>
+      [hostId, hosts.find((host) => host.serverId === hostId)?.label || hostId])) };
+  }, [hosts, look, pinned]);
   const byRelation = view.mode === "relation";
   const hoverStore = useMemo(() => createRelationshipHoverStore(), []);
   const visibleWorkspaces = useWorkspaces({
@@ -638,31 +647,31 @@ function GroupsList(view: PluginSidebarViewProps & {
     },
     [saveLayout, filtering],
   );
-  const tabFoldKeys = useMemo(
-    () => [...relationships.tabRows.keys()].map((key) => `w:${key}`),
-    [relationships.tabRows],
+  const workspaceFoldKeys = useMemo(
+    () => [...(pinned.length ? ["pinned"] : []), ...[...relationships.tabRows.keys()].map((key) => `w:${key}`)],
+    [relationships.tabRows, pinned.length],
   );
   /** Every visible level, including pinned workspaces with local subagents. */
   const foldKeys = useMemo(
-    () => flat ? [...sections.flatMap(({ id }) => id ? [`h:${id}`] : []), ...tabFoldKeys] : [
+    () => byRelation ? workspaceFoldKeys : flat ? [...sections.flatMap(({ id }) => id ? [`h:${id}`] : []), ...workspaceFoldKeys] : [
       ...groups.map((group) => `g:${group.id}`),
       ...sections.flatMap(({ id, foldKey, chats }) => [foldKey, ...(id ? [`h:${id}`] : []), ...(chats.length ? [noProjectKey(id)] : [])]),
       ...order.map((key) => `p:${key}`),
-      ...tabFoldKeys,
+      ...workspaceFoldKeys,
     ],
-    [flat, groups, order, tabFoldKeys, sections],
+    [byRelation, flat, groups, order, workspaceFoldKeys, sections],
   );
   /** Rows that currently have a chevron and can be folded. */
   const foldableKeys = useMemo(
-    () => flat ? foldKeys : [
+    () => byRelation || flat ? foldKeys : [
       ...groups.map((group) => `g:${group.id}`),
       ...sections.flatMap(({ id, foldKey, chats }) => [foldKey, ...(id ? [`h:${id}`] : []), ...(chats.length ? [noProjectKey(id)] : [])]),
       ...order
         .filter((key) => hasListedRows(listedProjects.has(key) ? 1 : 0, layout.children.get(key)?.length ?? 0))
         .map((key) => `p:${key}`),
-      ...tabFoldKeys,
+      ...workspaceFoldKeys,
     ],
-    [flat, foldKeys, groups, layout.children, listedProjects, order, tabFoldKeys, sections],
+    [byRelation, flat, foldKeys, groups, layout.children, listedProjects, order, workspaceFoldKeys, sections],
   );
   const allFolded = foldableKeys.every((key) => collapsed.has(key));
   const toggleGroup = useCallback((id: string) => toggle(`g:${id}`), [toggle]);
@@ -720,7 +729,7 @@ function GroupsList(view: PluginSidebarViewProps & {
     const isAgentVisible = (agentKey: string): boolean => {
       const workspace = relationships.workspaces.get(agentKey);
       if (!workspace) return false;
-      if (pinnedKeys.has(workspace)) return true;
+      if (pinnedKeys.has(workspace)) return !collapsed.has("pinned");
       const project = workspaceProjects.get(workspace);
       if (!project || (!flat && collapsed.has(`p:${project}`))) return false;
       const hostId = project.startsWith("n:") ? project.slice(2) : byKey.get(project)?.hostId;
@@ -828,7 +837,8 @@ function GroupsList(view: PluginSidebarViewProps & {
     const workspace = relationships.workspaces.get(agent.key);
     const project = workspace ? workspaceProjects.get(workspace) : undefined;
     const isPinnedVisible = !!workspace && look.showPinned && pinnedKeys.has(workspace);
-    if (project?.startsWith("n:") && !isPinnedVisible && !byRelation) {
+    if (isPinnedVisible) folds.push("pinned");
+    else if (project?.startsWith("n:") && !byRelation) {
       const host = project.slice(2);
       if (look.byHost) folds.push(`h:${host}`);
       if (!flat) folds.push(noProjectKey(look.byHost ? host : null));
@@ -1392,7 +1402,7 @@ function GroupsList(view: PluginSidebarViewProps & {
             style={{ padding: 8 }} onPress={view.clearFilters}>
             <Text style={[styles.detail, { color: view.theme.colors.accent }]}>{t("display.clearFilters")}</Text>
           </Pressable>}
-          {filtering && (byRelation ? !relationships.agents.size : !hits.size) && <Text style={styles.detail}>{t("sidebar.noResults")}</Text>}
+          {filtering && !pinned.length && (byRelation ? !relationships.agents.size : !hits.size) && <Text style={styles.detail}>{t("sidebar.noResults")}</Text>}
           <View
             ref={viewportRef}
             {...drag.surfaceHandlers}
@@ -1424,20 +1434,18 @@ function GroupsList(view: PluginSidebarViewProps & {
                 }}
                 style={gutterExtra ? { paddingLeft: gutterExtra } : undefined}
               >
-                {byRelation ? (
-                  <RelationshipsList
-                    sidebar={sidebar}
-                  />
-                ) : <>
-                  {pinned.length ? (
-                    <View>
-                      <SectionHeading title={t("sidebar.pinned")} view={view} />
-                      {pinned.map((reference, index) => renderWorkspace(reference, 18, index, true))}
-                    </View>
-                  ) : null}
-
-                  {trees}
-                </>}
+                {pinned.length > 0 && (
+                  <LookContext.Provider value={pinnedLook}>
+                    <SectionHeader title={t("sidebar.pinned")} decorationKey="pinned" fallbackIcon="Pin"
+                      count={pinned.length} collapsed={pinsFolded} view={view} onToggle={() => toggle("pinned")}
+                      holdsActive={pinsFolded && pinnedKeys.has(view.active.workspace?.key ?? "")} />
+                    {!pinsFolded && pinned.map((reference, index) => byRelation
+                      ? <WorkspaceRow key={reference.key} reference={reference} indent={18} view={view}
+                          onMenu={openWorkspaceMenu} showProject={look.showProjectName ?? true} />
+                      : renderWorkspace(reference, 18, index, true))}
+                  </LookContext.Provider>
+                )}
+                {byRelation ? <RelationshipsList sidebar={sidebar} pinnedKeys={pinnedKeys} /> : trees}
                 <LiveRelationshipRail
                   rails={rails}
                   laneCount={laneCount}
